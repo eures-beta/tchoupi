@@ -13,7 +13,9 @@ import signal
 import subprocess
 import sys
 import time
-from contextlib import ExitStack
+from contextlib import ExitStack, closing
+
+import psycopg2
 
 from bootstrap import create_admin, wait_for_synapse
 
@@ -112,6 +114,27 @@ def configuration(env):
     }
 
 
+def configure_postgres_locale(database):
+    """Allow the Clever locale only after checking PostgreSQL's actual settings."""
+    args = {
+        key: value
+        for key, value in database["args"].items()
+        if not key.startswith("cp_")
+    }
+    with closing(psycopg2.connect(**args, connect_timeout=10)) as connection:
+        with connection.cursor() as cursor:
+            cursor.execute("""SELECT pg_encoding_to_char(encoding), datcollate, datctype
+                   FROM pg_database WHERE datname = current_database()""")
+            settings = cursor.fetchone()
+
+    if settings == ("UTF8", "C", "C"):
+        return
+    if settings != ("UTF8", "en_GB.UTF-8", "en_GB.UTF-8"):
+        raise ValueError(f"Unsupported PostgreSQL encoding or locale: {settings!r}")
+    # Synapse exposes a boolean override, so keep the exception scoped here.
+    database["allow_unsafe_locale"] = True
+
+
 def stop(child):
     if child.poll() is None:
         child.terminate()
@@ -144,6 +167,7 @@ def main():
     config = configuration(os.environ)
     if sys.argv[1:] not in ([], ["--initialize"]):
         raise SystemExit("Unknown startup mode")
+    configure_postgres_locale(config["database"])
     initialize = sys.argv[1:] == ["--initialize"]
     account = None
     if initialize:

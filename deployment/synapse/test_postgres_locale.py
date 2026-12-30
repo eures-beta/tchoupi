@@ -12,6 +12,7 @@ from psycopg2 import sql
 from synapse.storage.engines.postgres import IncorrectDatabaseSetup, PostgresEngine
 
 import test_restore
+from server import configure_postgres_locale
 
 
 class LocaleTest(unittest.TestCase):
@@ -83,6 +84,19 @@ class LocaleTest(unittest.TestCase):
                         name,
                     )
                     check(name, "C")
+                    database = config(name)
+                    configure_postgres_locale(database)
+                    self.assertNotIn("allow_unsafe_locale", database)
+                run(
+                    "createdb",
+                    "--template=template0",
+                    "--encoding=SQL_ASCII",
+                    "--locale=C",
+                    "--owner=chat_runtime",
+                    "legacy_ascii",
+                )
+                with self.assertRaisesRegex(ValueError, "Unsupported PostgreSQL"):
+                    configure_postgres_locale(config("legacy_ascii"))
                 print("Verified two UTF8 C/C databases and Unicode as non-admin owner")
 
                 def backup(source="chat", destination="recovered"):
@@ -128,7 +142,8 @@ class LocaleTest(unittest.TestCase):
                 for database in (british, british_copy):
                     self.assertTrue(Path(socket).is_absolute())
                     self.assertEqual(database["args"]["host"], socket)
-                    database["allow_unsafe_locale"] = True
+                    configure_postgres_locale(database)
+                    self.assertIs(database["allow_unsafe_locale"], True)
                 test_restore.RestoreTests().exercise_restore(
                     root,
                     british,
@@ -180,7 +195,9 @@ class LocaleTest(unittest.TestCase):
             )
 
         def db(name):
-            return dict(config(name), allow_unsafe_locale=True)
+            database = config(name)
+            configure_postgres_locale(database)
+            return database
 
         def connect(name):
             self.assertTrue(Path(socket).is_absolute())

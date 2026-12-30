@@ -52,7 +52,10 @@ exercise a remote storage service, production TLS or a browser.
    Require HTTPS on the edge. Restrict PostgreSQL connections to the app and
    the controlled maintenance path. Confirm the price before provisioning.
 3. Create an empty UTF-8 PostgreSQL database with both locale settings equal to
-   `C`. Verify TLS hostname and CA validation. Use a private Cellar bucket.
+   `C`, or use the Clever add-on with both set to `en_GB.UTF-8`. The launcher
+   checks these settings before starting Synapse and enables its locale exception
+   only for the Clever pair. PostgreSQL still uses its actual collation for
+   ordering. Verify TLS hostname and CA validation. Use a private Cellar bucket.
    Confirm that unauthenticated list and object reads are denied. Test encrypted
    uploads and successful downloads after a restart. Confirm actual memory
    usage and available connections before inviting a second person.
