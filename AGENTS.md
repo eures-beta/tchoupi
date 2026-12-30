@@ -1,5 +1,27 @@
 # AGENTS.md
 
+## Tchoupi — branches et pull requests
+
+Ces règles s’appliquent aux contributions Eures Beta. Les consignes Element ci-dessous restent la référence pour travailler dans le monorepo.
+
+| Référence | Rôle |
+| --- | --- |
+| `main` | Branche amont de référence du fork Tchap. |
+| `develop_tchap` | Branche de développement héritée de Tchap. |
+| `4.25.1` | Tag officiel Tchap à l’origine de la branche Tchoupi. |
+| `eures-beta/tchoupi` | Branche par défaut et branche d’intégration de Tchoupi. Base de la première PR quand la pile est vide. |
+
+Préserver les branches héritées. Toute synchronisation avec l’amont passe par une PR d’intégration revue par l’équipe.
+
+### Ouvrir une PR dans la pile unique
+
+1. Inventorier toutes les PR ouvertes de Tchoupi, brouillons compris. Lire la pile native GitHub et vérifier l’ordre, les bases et les SHA parents. Si une PR forme une fourche ou si la tête est ambiguë, résoudre la situation avant d’ouvrir un autre étage.
+2. Partir du SHA de tête de la dernière PR et cibler **sa branche** dans la nouvelle PR. Quand aucune PR n’est ouverte, partir de `eures-beta/tchoupi` et la cibler. Nommer la branche `<login-github>/<sujet-en-kebab-case>`.
+3. Relire le sommet et les SHA avant publication. Remplir en français le [modèle de PR commun Eures Beta](https://github.com/eures-beta/.github/blob/main/pull_request_template.md). Indiquer les tests réellement exécutés et les limites. Pour un changement visible, préciser le parcours et le résultat attendu avec des données fictives.
+4. Dès le deuxième étage, créer la pile native avec les PR dans l’ordre du bas vers le haut. Pour les étages suivants, ajouter la nouvelle PR au sommet de cette même pile. Relire la pile sur GitHub et confirmer l’ordre, les bases, l’ascendance et que le diff de la nouvelle PR se limite à son propre changement.
+
+Une ouverture ou une revue de PR exige un accord distinct pour toute fusion ou mise en production.
+
 Instructions for AI coding agents working in this repository. Humans should read
 [CONTRIBUTING.md](./CONTRIBUTING.md) and [code_style.md](./code_style.md) instead — this file summarises those and
 adds the things that are easy to get wrong here.
