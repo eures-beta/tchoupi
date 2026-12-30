@@ -31,6 +31,7 @@ class ServerTests(unittest.TestCase):
         db = config["database"]["args"]
         self.assertEqual(db["host"], PRIVATE_DB_HOST)
         self.assertEqual(db["port"], 8080)
+        self.assertEqual(db["options"], "-c search_path=public")
         self.assertEqual(db["sslmode"], "require")
         self.assertNotIn("sslrootcert", db)
 

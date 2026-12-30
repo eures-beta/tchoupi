@@ -23,7 +23,7 @@ from synapse.storage.tchoupi_locale import (
 )
 
 import test_restore
-from server import wait_for_schema
+from server import POSTGRES_OPTIONS, wait_for_schema
 
 
 def database(socket, name):
@@ -34,6 +34,7 @@ def database(socket, name):
             "port": 5432,
             "user": "chat_runtime",
             "database": name,
+            "options": POSTGRES_OPTIONS,
             "cp_min": 1,
             "cp_max": 4,
         },
@@ -41,7 +42,13 @@ def database(socket, name):
 
 
 def connect(socket, name):
-    return psycopg2.connect(host=socket, user="chat_runtime", dbname=name, port=5432)
+    return psycopg2.connect(
+        host=socket,
+        user="chat_runtime",
+        dbname=name,
+        port=5432,
+        options=POSTGRES_OPTIONS,
+    )
 
 
 class LocaleTest(unittest.TestCase):
@@ -72,6 +79,31 @@ class LocaleTest(unittest.TestCase):
                     restored = name + "_copy"
                     for db in (name, restored):
                         create(db, locale)
+                        if locale != "C":
+                            run(
+                                "psql",
+                                "-X",
+                                "-v",
+                                "ON_ERROR_STOP=1",
+                                "-d",
+                                db,
+                                "-c",
+                                "CREATE SCHEMA tiger AUTHORIZATION chat_runtime; CREATE SCHEMA topology AUTHORIZATION chat_runtime",
+                                "-c",
+                                f"ALTER DATABASE {db} SET search_path=public,tiger,topology",
+                            )
+                            with closing(
+                                psycopg2.connect(
+                                    host=socket,
+                                    user="chat_runtime",
+                                    dbname=db,
+                                    port=5432,
+                                )
+                            ) as unscoped:
+                                with self.assertRaises(UnsafeSchema):
+                                    PostgresEngine(database(socket, db)).check_database(
+                                        unscoped
+                                    )
                         with closing(connect(socket, db)) as conn, conn.cursor() as cur:
                             cur.execute(
                                 """SELECT datcollate, datctype, rolcreatedb, rolsuper
@@ -93,6 +125,8 @@ class LocaleTest(unittest.TestCase):
                             "pg_dump",
                             "-U",
                             "chat_runtime",
+                            "--exclude-schema=tiger",
+                            "--exclude-schema=topology",
                             "-Fc",
                             "-f",
                             name + ".dump",

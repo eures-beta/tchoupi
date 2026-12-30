@@ -45,9 +45,11 @@ exercise a remote storage service, production TLS or a browser.
 
 Prefer UTF8 with `LC_COLLATE=C` and `LC_CTYPE=C` when available. Synapse uses
 its normal checks on that database. For a dedicated PostgreSQL 17 database
-with the libc locale `en_GB.UTF-8` for both settings and only `public` on
-the effective search path, the packaged server also supports the following
-narrow compatibility mode. There is no operator switch.
+with the libc locale `en_GB.UTF-8` for both settings, the packaged
+server also supports the following narrow compatibility mode. Synapse
+sets `search_path=public` on its own connections, even when the provider
+adds extension schemas such as `tiger` and `topology` to the database
+defaults. Other clients are unaffected. There is no operator switch.
 
 - The image and local installation apply `patch_synapse.py` to Synapse
   1.167.1 in an isolated virtual environment. The build rejects other

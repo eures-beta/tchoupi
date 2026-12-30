@@ -25,6 +25,11 @@ SERVER = "tchap-fork-matrix.cleverapps.io"
 PRIVATE_DB_HOST = "postgresql-0ffacb54-4cb5-4b60-9c1d-8907bed6c441.m.ng-d054df44-7821-4a14-9449-e3bbfc3579e3.cc-ng.cloud"
 
 
+# Clever also puts extension schemas on the default search path. Keep the
+# application's schema explicit on every connection, including the pool.
+POSTGRES_OPTIONS = "-c search_path=public"
+
+
 def configuration(env):
     def required(name):
         value = env.get(name)
@@ -55,6 +60,7 @@ def configuration(env):
         "host": required("POSTGRESQL_ADDON_HOST"),
         "database": required("POSTGRESQL_ADDON_DB"),
         "port": int(required("POSTGRESQL_ADDON_PORT")),
+        "options": POSTGRES_OPTIONS,
         "sslmode": "verify-full",
         "sslrootcert": "/etc/ssl/certs/ca-certificates.crt",
         "cp_min": 1,
