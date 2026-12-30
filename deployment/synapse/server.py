@@ -123,13 +123,41 @@ def configuration(env):
     }
 
 
-def wait_for_schema(database, child, timeout=120):
-    """Keep the bootstrap account and public proxy closed during deferred DDL."""
-    args = {
+def connection_args(database):
+    return {
         key: value
         for key, value in database["args"].items()
         if not key.startswith("cp_")
     }
+
+
+def wait_for_private_postgres(database):
+    """The container can start before the private network route exists."""
+    args = connection_args(database)
+    if args["host"] != PRIVATE_DB_HOST:
+        return
+    for delay in (10, 20, 40, None):
+        try:
+            with closing(psycopg2.connect(**args, connect_timeout=5)):
+                return
+        except psycopg2.OperationalError as exc:
+            transient = (
+                "network is unreachable",
+                "no route to host",
+                "connection refused",
+                "timeout expired",
+                "connection timed out",
+                "temporary failure in name resolution",
+            )
+            if delay is None or not any(msg in str(exc).lower() for msg in transient):
+                raise
+            print(f"Waiting {delay}s for private PostgreSQL connectivity", flush=True)
+            time.sleep(delay)
+
+
+def wait_for_schema(database, child, timeout=120):
+    """Keep the bootstrap account and public proxy closed during deferred DDL."""
+    args = connection_args(database)
     deadline = time.monotonic() + timeout
     with closing(psycopg2.connect(**args, connect_timeout=10)) as conn:
         conn.autocommit = True
@@ -203,6 +231,7 @@ def main():
             raise SystemExit(0)
 
         signal.signal(signal.SIGTERM, shutdown)
+        wait_for_private_postgres(config["database"])
         if account:
             secret = secrets.token_hex(32)
             temporary = start_synapse(
