@@ -6,14 +6,22 @@ Ces règles s’appliquent aux contributions Eures Beta. Les consignes Element c
 
 | Référence | Rôle |
 | --- | --- |
-| `main` | Branche amont de référence du fork Tchap. |
+| `main` | Branche héritée de Tchap. Sa tête peut être en retard sur la dernière publication stable. |
 | `develop_tchap` | Branche de développement héritée de Tchap. |
-| `4.25.1` | Tag officiel Tchap à l’origine de la branche Tchoupi. |
 | `eures-beta/tchoupi` | Branche par défaut et branche d’intégration de Tchoupi. Base de la première PR quand la pile est vide. |
 
-Préserver les branches héritées. Toute synchronisation avec l’amont passe par une PR d’intégration revue par l’équipe.
+### Suivre les versions stables de Tchap Web
+
+**Base adoptée** — [`tchap-4.25.1`](https://github.com/tchapgouv/tchap-web-v4/releases/tag/tchap-4.25.1) au [commit `a82ad207`](https://github.com/tchapgouv/tchap-web-v4/commit/a82ad207c1d9bf18151d8cd9029ca40fca30fe94). La [PR historique](https://github.com/eures-beta/tchoupi/pull/5/commits) rassemble les huit premiers commits d’adaptation.
+
+1. Lors de la première intervention de maintenance de chaque semaine et avant une livraison, consulter les [publications officielles](https://github.com/tchapgouv/tchap-web-v4/releases) du dépôt amont, toutes pages utiles comprises. Garder les publications hors brouillon et hors préversion dont le tag correspond exactement à `^tchap-[0-9]+\.[0-9]+\.[0-9]+$`. Retenir le plus grand triplet numérique (majeure, mineure, correctif). Une version `-rc.1` peut être publiée sans drapeau de préversion.
+2. Recouper le résultat avec [Latest](https://github.com/tchapgouv/tchap-web-v4/releases/latest), les notes de version et le commit pointé par le tag amont. Vérifier que la base adoptée est ancêtre de la branche d’intégration et du nouveau tag. Si un tag a changé de SHA, si les sources divergent ou si la version recule, suspendre la mise à jour et expliquer l’écart. À version et SHA identiques, ne rien rejouer.
+3. Pour une nouvelle stable, préparer une PR d’intégration revue par l’équipe quand la pile est vide. Partir d’une copie de `eures-beta/tchoupi` et y rebaser les seuls commits locaux depuis l’ancien tag sur le nouveau (`git rebase --onto <nouveau> <ancien>`). Contrôler les résolutions et comparer les séries avec `range-diff`. Ne jamais forcer la branche partagée ni modifier les branches héritées.
+4. Sur une branche de travail issue de l’intégration inchangée, fusionner localement le nouveau tag en conservant les deux parents Git. Exiger un arbre identique au résultat du rebase, ce qui évite de publier deux fois les mêmes adaptations. Actualiser ensuite la base adoptée ci-dessus. Tester la construction web, la connexion au serveur dédié, le chiffrement et la restauration Synapse sur données fictives. Ouvrir une PR dédiée vers `eures-beta/tchoupi`, avec les deux tags, SHA, conflits et résultats. Conserver l’ascendance du tag lors de la fusion autorisée et la revérifier après celle-ci.
 
 ### Ouvrir une PR dans la pile unique
+
+Sur demande explicite, suivre cette procédure propre à Eures Beta. Chaque changement passe par une PR avant intégration, y compris les premières adaptations d’une version amont.
 
 1. Inventorier toutes les PR ouvertes de Tchoupi, brouillons compris. Lire la pile native GitHub et vérifier l’ordre, les bases et les SHA parents. Si une PR forme une fourche ou si la tête est ambiguë, résoudre la situation avant d’ouvrir un autre étage.
 2. Partir du SHA de tête de la dernière PR et cibler **sa branche** dans la nouvelle PR. Quand aucune PR n’est ouverte, partir de `eures-beta/tchoupi` et la cibler. Nommer la branche `<login-github>/<sujet-en-kebab-case>`.
