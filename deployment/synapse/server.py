@@ -17,6 +17,8 @@ from contextlib import ExitStack, closing
 
 import psycopg2
 
+from synapse.storage.tchoupi_locale import check_database
+
 from bootstrap import create_admin, wait_for_synapse
 
 SERVER = "tchap-fork-matrix.cleverapps.io"
@@ -92,6 +94,7 @@ def configuration(env):
             "name": "psycopg2",
             "args": database,
         },
+        "background_updates": {"sleep_enabled": False},
         "caches": {"global_factor": 0.1},
         "max_upload_size": "10M",
         "enable_local_media_storage": False,
@@ -114,25 +117,32 @@ def configuration(env):
     }
 
 
-def configure_postgres_locale(database):
-    """Allow the Clever locale only after checking PostgreSQL's actual settings."""
+def wait_for_schema(database, child, timeout=120):
+    """Keep the bootstrap account and public proxy closed during deferred DDL."""
     args = {
         key: value
         for key, value in database["args"].items()
         if not key.startswith("cp_")
     }
-    with closing(psycopg2.connect(**args, connect_timeout=10)) as connection:
-        with connection.cursor() as cursor:
-            cursor.execute("""SELECT pg_encoding_to_char(encoding), datcollate, datctype
-                   FROM pg_database WHERE datname = current_database()""")
-            settings = cursor.fetchone()
-
-    if settings == ("UTF8", "C", "C"):
-        return
-    if settings != ("UTF8", "en_GB.UTF-8", "en_GB.UTF-8"):
-        raise ValueError(f"Unsupported PostgreSQL encoding or locale: {settings!r}")
-    # Synapse exposes a boolean override, so keep the exception scoped here.
-    database["allow_unsafe_locale"] = True
+    deadline = time.monotonic() + timeout
+    with closing(psycopg2.connect(**args, connect_timeout=10)) as conn:
+        conn.autocommit = True
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT datcollate, datctype FROM pg_database WHERE datname=current_database()"
+            )
+            collate, ctype = cur.fetchone()
+            if (collate, ctype) == ("C", "C"):
+                return
+            while child.poll() is None:
+                cur.execute("SELECT EXISTS (SELECT FROM background_updates)")
+                if not cur.fetchone()[0]:
+                    check_database(cur, collate, ctype)
+                    return
+                if time.monotonic() >= deadline:
+                    raise TimeoutError("Synapse still has pending background updates")
+                time.sleep(0.5)
+            raise RuntimeError("Synapse exited before completing migrations")
 
 
 def stop(child):
@@ -159,6 +169,7 @@ def start_synapse(config, env, stack):
         )
         stack.callback(stop, child)
     wait_for_synapse(child, 8008)
+    wait_for_schema(config["database"], child)
     return child
 
 
@@ -167,7 +178,6 @@ def main():
     config = configuration(os.environ)
     if sys.argv[1:] not in ([], ["--initialize"]):
         raise SystemExit("Unknown startup mode")
-    configure_postgres_locale(config["database"])
     initialize = sys.argv[1:] == ["--initialize"]
     account = None
     if initialize:

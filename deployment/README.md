@@ -31,6 +31,7 @@ From `deployment/synapse` with Python 3.13, uv, libpq development files and Post
 make server-dependencies
 make server-test
 make server-smoke
+make server-postgres-locale-test
 ```
 
 The smoke checks run on loopback. A disposable cluster uses an isolated private
@@ -39,6 +40,57 @@ second database, then check login by email, admin privileges, disabled signup,
 expired bootstrap credentials and encryption of a private room. The configuration
 test uses the installed Synapse parser, including the S3 provider. It does not
 exercise a remote storage service, production TLS or a browser.
+
+### PostgreSQL on Clever Cloud
+
+Prefer UTF8 with `LC_COLLATE=C` and `LC_CTYPE=C` when available. Synapse uses
+its normal checks on that database. For a dedicated PostgreSQL 17 database
+with the libc locale `en_GB.UTF-8` for both settings and only `public` on
+the effective search path, the packaged server also supports the following
+narrow compatibility mode. There is no operator switch.
+
+- The image and local installation apply `patch_synapse.py` to Synapse
+  1.167.1 in an isolated virtual environment. The build rejects other
+  versions. The patch never enables `allow_unsafe_locale`.
+- During schema preparation, `pglast` parses SQL and sets an explicit
+  `COLLATE pg_catalog."C"` on text, varchar and char columns, including
+  arrays, additions and type changes. Indexes inherit it. Scripts share
+  a transaction with the final catalog check, so a failed check rolls
+  back those migrations.
+- Startup checks existing columns, index keys and validity. Partial and
+  expression indexes must match reviewed PostgreSQL definitions, including
+  the input of `lower(name)`. Extension-owned tables are excluded.
+  Concurrent index creation runs outside this transaction. Synapse checks
+  it separately. The launcher waits up to 120 seconds for background jobs
+  and checks again before bootstrapping an account or starting nginx.
+  An interrupted concurrent build may require operator repair.
+- Start with an empty database or a verified restore of the same schema.
+  Existing English-default text columns are rejected. This patch cannot
+  repair old indexes or duplicates. Preserve a backup and investigate a
+  rejection before retrying. Do not mix other apps into this schema.
+
+The database defaults remain English. Ad hoc SQL on literals and future
+SQL expressions can still use them. A PostgreSQL collation-version warning
+still warrants a review with the provider. Never clear it as a substitute
+for checking affected objects. Review new migrations and compare the
+reference index definitions before upgrading Synapse or PostgreSQL.
+
+The locale test needs `en_GB.UTF-8` on the test host. With Docker, run
+the following checks from `deployment/synapse`.
+
+```bash
+make server-image-test
+make server-glibc-test
+```
+
+The first runs Synapse and PostgreSQL on Linux amd64 without external
+connectivity during the test and builds the runtime image. The second
+uses the local test's schema-only dump. It creates a new volume, builds
+indexes and fictional data on Debian Bookworm, then opens the same data
+files on Trixie with PostgreSQL 17.12 on both sides. It checks the provider
+version change, physical index identity, B-tree integrity, lookups and
+uniqueness. It removes its temporary volume at the end. Neither test
+connects to Clever Cloud.
 
 ## Deployment gates
 
@@ -52,10 +104,9 @@ exercise a remote storage service, production TLS or a browser.
    Require HTTPS on the edge. Restrict PostgreSQL connections to the app and
    the controlled maintenance path. Confirm the price before provisioning.
 3. Create an empty UTF-8 PostgreSQL database with both locale settings equal to
-   `C`, or use the Clever add-on with both set to `en_GB.UTF-8`. The launcher
-   checks these settings before starting Synapse and enables its locale exception
-   only for the Clever pair. PostgreSQL still uses its actual collation for
-   ordering. Verify TLS hostname and CA validation. Use a private Cellar bucket.
+   `C`, or verify all the Clever prerequisites and tests above. Confirm the
+   actual schema and a restore on isolated infrastructure before use.
+   Verify TLS hostname and CA validation. Use a private Cellar bucket.
    Confirm that unauthenticated list and object reads are denied. Test encrypted
    uploads and successful downloads after a restart. Confirm actual memory
    usage and available connections before inviting a second person.
