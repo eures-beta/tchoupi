@@ -34,6 +34,8 @@ export interface LeftResizablePanelViewActions {
 type Props = {
     vm: ViewModel<ResizerViewSnapshot, LeftResizablePanelViewActions>;
     className?: string;
+    /** A temporary full-width list remains interactive even when the splitter is collapsed. */
+    overlayOpen?: boolean;
 } & Pick<PanelProps, "minSize" | "maxSize" | "defaultSize">;
 
 /**
@@ -57,7 +59,7 @@ export function LeftResizablePanelView({
 
     return (
         <Panel
-            inert={isCollapsed}
+            inert={isCollapsed && !props.overlayOpen}
             id={LEFT_PANEL_ID}
             className={className}
             collapsible

@@ -88,6 +88,15 @@ describe("<LoggedInView />", () => {
         currentUserId: "@bob:server",
     };
 
+    it("opens a temporary room list and dismisses it with Escape", async () => {
+        const { container } = getComponent();
+        const toggle = container.querySelector<HTMLButtonElement>(".mx_MatrixChat_roomsToggle")!;
+        await userEvent.click(toggle);
+        expect(toggle).toHaveAttribute("aria-expanded", "true");
+        fireEvent.keyDown(toggle, { key: "Escape" });
+        expect(toggle).toHaveAttribute("aria-expanded", "false");
+    });
+
     const getComponent = (props = {}): RenderResult =>
         render(<LoggedInView {...defaultProps} {...props} />, {
             wrapper: ({ children }) => <SDKContext.Provider value={mockSdkContext}>{children}</SDKContext.Provider>,

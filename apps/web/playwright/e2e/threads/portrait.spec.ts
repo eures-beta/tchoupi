@@ -70,3 +70,21 @@ test("a compact thread preserves the draft and leaves the room alongside on wide
     await expect(page.locator(".mx_ThreadView")).toBeVisible();
     await expect(back).toBeHidden();
 });
+
+test("tablet navigation shows one view at a time and returns to a draft", async ({ app, page, user: _user }) => {
+    await page.setViewportSize({ width: 568, height: 758 });
+    const roomId = await app.client.createRoom({ name: "Kitchen" });
+    await page.goto("/#/room/" + roomId);
+    const toggle = page.locator(".mx_MatrixChat_roomsToggle");
+    const composer = page.locator(".mx_RoomView_body").getByTestId("basicmessagecomposer");
+    await composer.fill("Keep me");
+    await expect(page.locator("#left-panel")).toBeHidden();
+    await toggle.click();
+    await expect(page.locator("#left-panel")).toBeVisible();
+    await expect(page.locator("#left-panel")).not.toHaveAttribute("inert", "");
+    await expect(composer).toBeHidden();
+    await toggle.click();
+    await expect(composer).toHaveText("Keep me");
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(toggle).toBeHidden();
+});
