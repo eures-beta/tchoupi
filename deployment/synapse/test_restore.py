@@ -182,6 +182,14 @@ class RestoreTests(unittest.TestCase):
         with local_synapse(folder, original, secret) as port:
             create_admin(port, "chat.invalid", secret, "owner", email, password)
             create_admin(port, "chat.invalid", secret, "owner", email, password)
+            create_admin(
+                port,
+                "chat.invalid",
+                secret,
+                "colleague",
+                "colleague@example.invalid",
+                password,
+            )
         backup()
         with local_synapse(folder, restored) as port:
             # Synapse issues a nonce even when registration is disabled.
@@ -211,6 +219,22 @@ class RestoreTests(unittest.TestCase):
             )
             self.assertEqual(login["user_id"], "@owner:chat.invalid")
             token = login["access_token"]
+            colleague = "@colleague:chat.invalid"
+            request(
+                port,
+                "PUT",
+                "/_synapse/admin/v2/users/" + quote(colleague, safe=""),
+                {"displayname": "Camille Exemple"},
+                token,
+            )
+            results = request(
+                port,
+                "POST",
+                "/_matrix/client/v3/user_directory/search",
+                {"search_term": "cami"},
+                token,
+            )
+            self.assertEqual([u["user_id"] for u in results["results"]], [colleague])
             version = request(
                 port, "GET", "/_synapse/admin/v1/server_version", token=token
             )
