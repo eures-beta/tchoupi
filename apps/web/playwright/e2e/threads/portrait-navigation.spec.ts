@@ -29,7 +29,11 @@ test("reading a room or thread on touch leaves the keyboard closed until a tap",
     await expect(reply).toBeFocused();
 });
 
-test("Back from a thread returns to its parent, then to rooms, even after switching rooms", async ({ app, page, bot }) => {
+test("Back from a thread returns to its parent, then to rooms, even after switching rooms", async ({
+    app,
+    page,
+    bot,
+}) => {
     await page.setViewportSize({ width: 568, height: 758 });
     const first = await app.client.createRoom({ name: "General" });
     const roomId = await app.client.createRoom({ name: "Watercooler" });
@@ -60,4 +64,62 @@ test("Back from a thread returns to its parent, then to rooms, even after switch
     await page.goBack();
     await expect(tile).toBeVisible();
     await expect(page).toHaveURL(initialUrl);
+});
+
+test("refresh preserves separate drafts, thread, parent and room list", async ({ app, page, bot }) => {
+    await page.setViewportSize({ width: 568, height: 758 });
+    const roomId = await app.client.createRoom({ name: "Watercooler" });
+    await app.client.inviteUser(roomId, bot.credentials!.userId);
+    await bot.joinRoom(roomId);
+    await page.goto("/#/room/" + roomId);
+    const { event_id: id } = await bot.sendMessage(roomId, "A question");
+    await bot.sendMessage(roomId, "An answer", id);
+    const room = page.locator(".mx_RoomView_body");
+    const composer = room.getByTestId("basicmessagecomposer");
+    const thread = page.locator(".mx_ThreadView");
+    const reply = thread.getByTestId("basicmessagecomposer");
+    const refresh = async (): Promise<void> => {
+        const loaded = page.waitForEvent("load");
+        await page.locator(".mx_MatrixChat_refresh").tap();
+        await loaded;
+    };
+    await composer.fill("Draft for Watercooler");
+    await room.getByTestId("thread-summary").tap();
+    await reply.fill("Draft for thread");
+    await refresh();
+    await expect(thread).toContainText("An answer", { timeout: 15000 });
+    await expect(reply).toHaveText("Draft for thread");
+    await expect(reply).not.toBeFocused();
+    await page.goBack();
+    await expect(composer).toHaveText("Draft for Watercooler");
+    await expect(composer).toBeVisible();
+    await refresh();
+    await expect(composer).toHaveText("Draft for Watercooler");
+    await expect(thread).toBeHidden();
+    await page.locator(".mx_MatrixChat_roomsToggle").tap();
+    await refresh();
+    await expect(page.locator("#left-panel").getByText("Watercooler", { exact: true }).first()).toBeVisible();
+    await expect(room).toBeHidden();
+    await page.locator(".mx_MatrixChat_roomsToggle").tap();
+    await expect(composer).toHaveText("Draft for Watercooler");
+});
+
+test("refresh keeps the visible paragraph in a scrolled room", async ({ app, page, bot }) => {
+    await page.setViewportSize({ width: 568, height: 640 });
+    const roomId = await app.client.createRoom({ name: "Long room" });
+    await app.client.inviteUser(roomId, bot.credentials!.userId);
+    await bot.joinRoom(roomId);
+    await page.goto("/#/room/" + roomId);
+    const panel = page.locator(".mx_RoomView_body .mx_ScrollPanel").first();
+    for (let i = 1; i <= 8; ++i) await bot.sendMessage(roomId, "Message " + i + " " + "A long paragraph. ".repeat(20));
+    const marker = panel.getByText(/^Message 5 /).first();
+    await expect(panel.getByText(/^Message 8 /).first()).toBeVisible();
+    await marker.evaluate((node) => node.scrollIntoView({ block: "center" }));
+    await expect(marker).toBeInViewport();
+    const before = (await marker.boundingBox())!.y;
+    const loaded = page.waitForEvent("load");
+    await page.locator(".mx_MatrixChat_refresh").tap();
+    await loaded;
+    await expect(marker).toBeInViewport();
+    await expect.poll(async () => Math.abs((await marker.boundingBox())!.y - before)).toBeLessThan(3);
 });
