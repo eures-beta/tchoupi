@@ -123,3 +123,50 @@ test("refresh keeps the visible paragraph in a scrolled room", async ({ app, pag
     await expect(marker).toBeInViewport();
     await expect.poll(async () => Math.abs((await marker.boundingBox())!.y - before)).toBeLessThan(3);
 });
+
+test("pull to refresh in rooms, a room and its thread uses the same restoration", async ({
+    app,
+    page,
+    bot,
+    browserName,
+}) => {
+    test.skip(browserName !== "chromium", "Touch input uses Chromium CDP");
+    await page.setViewportSize({ width: 568, height: 1100 });
+    const roomId = await app.client.createRoom({ name: "Watercooler" });
+    await app.client.inviteUser(roomId, bot.credentials!.userId);
+    await bot.joinRoom(roomId);
+    await page.goto("/#/room/" + roomId);
+    const { event_id: id } = await bot.sendMessage(roomId, "A question");
+    await bot.sendMessage(roomId, "An answer", id);
+    const session = await page.context().newCDPSession(page);
+    const pull = async (container: string): Promise<void> => {
+        await expect
+            .poll(() =>
+                page.evaluate((selector) => Boolean(document.elementFromPoint(485, 380)?.closest(selector)), container),
+            )
+            .toBe(true);
+        await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 485, y: 380 }] });
+        await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 485, y: 560 }] });
+        await expect(page.locator(".mx_MatrixChat_refresh")).toHaveAttribute("data-ready", "true");
+        const loaded = page.waitForEvent("load");
+        await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+        await loaded;
+    };
+    const room = page.locator(".mx_RoomView_body");
+    const toggle = page.locator(".mx_MatrixChat_roomsToggle");
+    await expect(room.getByTestId("thread-summary")).toBeVisible();
+    await toggle.tap();
+    await pull("#left-panel");
+    await expect(page.locator("#left-panel")).toBeVisible();
+    await toggle.tap();
+    await expect(room.getByTestId("thread-summary")).toBeVisible();
+    await pull(".mx_RoomView_body");
+    await expect(page.locator(".mx_RoomHeader")).toContainText("Watercooler");
+    await room.getByTestId("thread-summary").tap();
+    const thread = page.locator(".mx_ThreadView");
+    await expect(thread).toContainText("An answer");
+    await pull(".mx_ThreadView");
+    await expect(page.locator(".mx_MatrixChat_refresh")).toBeVisible({ timeout: 15000 });
+    await expect(thread).toContainText("An answer");
+    await session.detach();
+});

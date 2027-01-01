@@ -86,3 +86,23 @@ export function restoreTabletScroll(view: TabletView, signal: AbortSignal): void
     observer.observe(document.body, { childList: true, subtree: true });
     request();
 }
+
+// A sync can populate the SDK before RoomView has consumed its initial state.
+// Wait for the timeline to mount so that it cannot overwrite our panel selection.
+export function waitForRoomTimeline(container: HTMLElement, signal: AbortSignal): Promise<boolean> {
+    return new Promise((resolve) => {
+        const finish = (ready: boolean): void => {
+            observer.disconnect();
+            window.clearTimeout(timeout);
+            resolve(ready);
+        };
+        const check = (): void => {
+            if (container.querySelector(".mx_RoomView_body .mx_ScrollPanel, .mx_ThreadView")) finish(true);
+        };
+        const observer = new MutationObserver(check);
+        const timeout = window.setTimeout(() => finish(false), 15000);
+        signal.addEventListener("abort", () => finish(false), { once: true });
+        observer.observe(container, { childList: true, subtree: true });
+        check();
+    });
+}

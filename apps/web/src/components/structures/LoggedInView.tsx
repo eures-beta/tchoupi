@@ -63,7 +63,7 @@ import LeftPanelLiveShareWarning from "../views/beacon/LeftPanelLiveShareWarning
 import HomePage from "./HomePage";
 import { PipContainer } from "./PipContainer";
 import { fetchInitialEvent } from "../../utils/EventUtils";
-import { restoreTabletScroll, saveTabletView, takeTabletView } from "../../utils/TabletRefresh";
+import { restoreTabletScroll, saveTabletView, takeTabletView, waitForRoomTimeline } from "../../utils/TabletRefresh";
 import { monitorSyncedPushRules } from "../../utils/pushRules/monitorSyncedPushRules";
 import { MatrixClientContextProvider } from "./MatrixClientContextProvider";
 import { Landmark, LandmarkNavigation } from "../../accessibility/LandmarkNavigation";
@@ -158,7 +158,7 @@ class LoggedInView extends React.Component<IProps, IState> {
     }
 
     private readonly refreshButton = React.createRef<HTMLButtonElement>();
-    private pullStart?: { x: number; y: number };
+    private pullStart?: { x: number; y: number; threshold: number; target: Element };
 
     // Chrome on some tablets never forwards overscroll from the nested timeline
     // to the document. Observe the gesture without consuming normal scrolling.
@@ -167,7 +167,6 @@ class LoggedInView extends React.Component<IProps, IState> {
         if (
             event.touches.length !== 1 ||
             !this.refreshButton.current?.offsetWidth ||
-            this.state.roomListOpen ||
             this.state.activeCalls.length ||
             Modal.hasDialogs() ||
             // UIStore exposes dimensions but not pinch zoom.
@@ -176,18 +175,20 @@ class LoggedInView extends React.Component<IProps, IState> {
         ) return;
         const target = event.target;
         if (
-            !(target instanceof HTMLElement) ||
-            !target.closest(".mx_RoomView_wrapper, .mx_MatrixChat_mobileBar") ||
-            target.closest("input, textarea, [contenteditable], button, a, [role=slider], .mx_MessageComposer")
+            !(target instanceof Element) ||
+            !target.closest("#left-panel, .mx_RoomView_wrapper, .mx_MatrixChat_mobileBar") ||
+            target.closest("input, textarea, [contenteditable], [role=slider], .mx_MessageComposer")
         ) return;
 
-        // A drag that starts partway through history must never reload, even
-        // if it reaches the top before the finger lifts.
-        for (let node: HTMLElement | null = target; node && node !== event.currentTarget; node = node.parentElement) {
-            if (node.scrollTop > 1) return;
+        // The fixed header is always available, even deep in history. Inside
+        // a scrollable pane, pay off the scroll distance first. Only a
+        // deliberate extra pull beyond the top can arm a refresh.
+        let remaining = 0;
+        for (let node: Element | null = target; node && node !== event.currentTarget; node = node.parentElement) {
+            if (node.scrollTop > 1) remaining += node.scrollTop;
         }
         const touch = event.touches[0];
-        this.pullStart = { x: touch.clientX, y: touch.clientY };
+        this.pullStart = { x: touch.clientX, y: touch.clientY, threshold: remaining ? remaining + 160 : 96, target };
     };
 
     private readonly onPullMove = (event: React.TouchEvent<HTMLDivElement>): void => {
@@ -197,7 +198,10 @@ class LoggedInView extends React.Component<IProps, IState> {
         const dy = touch.clientY - this.pullStart.y;
         const dx = Math.abs(touch.clientX - this.pullStart.x);
         if (dy < -8 || (dx > 12 && dx > dy)) return this.cancelPull();
-        const ready = dy >= 96 && dy > dx * 2;
+        let ready = dy >= this.pullStart.threshold && dy > dx * 2;
+        for (let node: Element | null = this.pullStart.target; ready && node && node !== event.currentTarget; node = node.parentElement) {
+            if (node.scrollTop > 1) ready = false;
+        }
         if (ready !== this.state.refreshReady) this.setState({ refreshReady: ready });
     };
 
@@ -238,6 +242,8 @@ class LoggedInView extends React.Component<IProps, IState> {
         }
         if (view.listOpen) this.setState({ roomListOpen: true });
         if (roomId && view.threadId) {
+            const container = this.roomPane.current;
+            if (!container || !(await waitForRoomTimeline(container, signal)) || signal.aborted) return;
             const panel = this.context.rightPanelStore;
             const room = client.getRoom(roomId);
             const id = view.threadId;
