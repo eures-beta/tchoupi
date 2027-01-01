@@ -29,6 +29,26 @@ test("reading a room or thread on touch leaves the keyboard closed until a tap",
     await expect(reply).toBeFocused();
 });
 
+test("opening and refreshing a space on touch leaves its search field unfocused", async ({
+    app,
+    page,
+    user: _user,
+}) => {
+    await page.setViewportSize({ width: 568, height: 758 });
+    const space = await app.client.createSpace({ name: "Research" });
+    await page.goto("/#/room/" + space);
+    const search = page.locator(".mx_SpaceRoomView_landing .mx_SpaceHierarchy_search");
+    await expect(search).toBeVisible();
+    await expect(search).not.toBeFocused();
+    const loaded = page.waitForEvent("load");
+    await page.locator(".mx_MatrixChat_refresh").tap();
+    await loaded;
+    await expect(search).toBeVisible();
+    await expect(search).not.toBeFocused();
+    await search.tap();
+    await expect(search).toBeFocused();
+});
+
 test("Back from a thread returns to its parent, then to rooms, even after switching rooms", async ({
     app,
     page,

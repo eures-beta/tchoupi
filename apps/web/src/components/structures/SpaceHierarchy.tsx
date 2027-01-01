@@ -932,7 +932,7 @@ const SpaceHierarchy: React.FC<IProps> = ({ space, initialText = "", showRoom, a
                             className="mx_SpaceHierarchy_search mx_textinput_icon mx_textinput_search"
                             placeholder={_t("space|search_placeholder")}
                             onSearch={setQuery}
-                            autoFocus={true}
+                            autoFocus={!window.matchMedia("(pointer: coarse)").matches}
                             initialValue={initialText}
                             onKeyDown={onKeyDownHandler}
                         />
