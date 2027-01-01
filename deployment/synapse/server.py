@@ -86,6 +86,7 @@ def configuration(env):
         ],
         "enable_registration": False,
         "allow_guest_access": False,
+        "user_directory": {"search_all_users": True},
         "enable_3pid_changes": False,
         "federation_domain_whitelist": [],
         "trusted_key_servers": [],

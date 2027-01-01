@@ -77,6 +77,7 @@ class ServerTests(unittest.TestCase):
             self.assertEqual(parsed.server.server_name, SERVER)
             self.assertFalse(parsed.registration.enable_registration)
             self.assertFalse(parsed.registration.allow_guest_access)
+            self.assertTrue(parsed.userdirectory.user_directory_search_all_users)
             self.assertIsNone(parsed.registration.registration_shared_secret)
             self.assertEqual(parsed.federation.federation_domain_whitelist, {})
             self.assertFalse(parsed.key.key_servers)
