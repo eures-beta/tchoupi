@@ -62,6 +62,8 @@ import { type SwitchSpacePayload } from "../../dispatcher/payloads/SwitchSpacePa
 import LeftPanelLiveShareWarning from "../views/beacon/LeftPanelLiveShareWarning";
 import HomePage from "./HomePage";
 import { PipContainer } from "./PipContainer";
+import { fetchInitialEvent } from "../../utils/EventUtils";
+import { restoreTabletScroll, saveTabletView, takeTabletView } from "../../utils/TabletRefresh";
 import { monitorSyncedPushRules } from "../../utils/pushRules/monitorSyncedPushRules";
 import { MatrixClientContextProvider } from "./MatrixClientContextProvider";
 import { Landmark, LandmarkNavigation } from "../../accessibility/LandmarkNavigation";
@@ -204,10 +206,57 @@ class LoggedInView extends React.Component<IProps, IState> {
         if (this.state.refreshReady) this.setState({ refreshReady: false });
     };
 
+    private readonly refreshView = (): void => {
+        if (!this.refreshButton.current?.offsetWidth || Modal.hasDialogs()) return;
+        const roomId = this.props.currentRoomId;
+        const panel = this.context.rightPanelStore;
+        const card = roomId && panel.isOpenForRoom(roomId) ? panel.currentCardForRoom(roomId) : undefined;
+        saveTabletView({
+            userId: this._matrixClient.getUserId(),
+            roomId,
+            listOpen: this.state.roomListOpen,
+            threadId: card?.phase === RightPanelPhases.ThreadView ? card.state?.threadHeadEvent?.getId() : undefined,
+        });
+        PlatformPeg.get()?.reload();
+    };
+
+    private restoration?: AbortController;
+
+    private readonly resumeView = async (): Promise<void> => {
+        const roomId = this.props.currentRoomId;
+        const client = this._matrixClient;
+        // The URL and room ID can be known well before the first sync has
+        // hydrated the room and the panel store. Consume the entry only then.
+        if (roomId && (!client.getRoom(roomId) || !client.isInitialSyncComplete())) return;
+        const view = takeTabletView(client.getUserId(), roomId);
+        if (!view || !this.compactViewport.matches) return;
+        const controller = (this.restoration = new AbortController());
+        const { signal } = controller;
+        const cancel = (): void => controller.abort();
+        for (const type of ["pointerdown", "keydown", "wheel", "popstate"]) {
+            window.addEventListener(type, cancel, { signal, once: true });
+        }
+        if (view.listOpen) this.setState({ roomListOpen: true });
+        if (roomId && view.threadId) {
+            const panel = this.context.rightPanelStore;
+            const room = client.getRoom(roomId);
+            const id = view.threadId;
+            const cached = room?.findEventById(id) ?? room?.getThread(id)?.rootEvent;
+            // The thread root may be older than the initial sync window.
+            const root = cached ?? await fetchInitialEvent(client, roomId, id).catch(() => null);
+            if (signal.aborted || this.props.currentRoomId !== roomId || !root || root.getRoomId() !== roomId) return;
+            panel.setCards([
+                { phase: RightPanelPhases.ThreadPanel },
+                { phase: RightPanelPhases.ThreadView, state: { threadHeadEvent: root } },
+            ], false, roomId);
+        }
+        restoreTabletScroll(view, signal);
+    };
+
     private readonly onPullEnd = (event: React.TouchEvent<HTMLDivElement>): void => {
         const refresh = this.pullStart && this.state.refreshReady && !event.touches.length;
         this.cancelPull();
-        if (refresh && this.refreshButton.current?.offsetWidth && !Modal.hasDialogs()) PlatformPeg.get()?.reload();
+        if (refresh) this.refreshView();
     };
 
     private readonly roomPane = React.createRef<HTMLDivElement>();
@@ -267,8 +316,10 @@ class LoggedInView extends React.Component<IProps, IState> {
     public componentDidUpdate(previous: IProps, previousState: IState): void {
         if (previousState.roomListOpen && !this.state.roomListOpen) this.armRoomBack();
         if (previous.currentRoomId !== this.props.currentRoomId || previous.page_type !== this.props.page_type) {
+            this.restoration?.abort();
             this.dismissRoomList();
             this.armRoomBack();
+            void this.resumeView();
         }
     }
 
@@ -277,6 +328,7 @@ class LoggedInView extends React.Component<IProps, IState> {
         window.addEventListener("popstate", this.onRoomBack);
         this.compactViewport.addEventListener("change", this.armRoomBack);
         this.armRoomBack();
+        void this.resumeView();
         this.roomSelectionToken = dis.register(this.onRoomSelection);
         this.compactViewport.addEventListener("change", this.dismissRoomList);
         document.addEventListener("keydown", this.onNativeKeyDown, false);
@@ -357,6 +409,7 @@ class LoggedInView extends React.Component<IProps, IState> {
     };
 
     public componentWillUnmount(): void {
+        this.restoration?.abort();
         window.removeEventListener("hashchange", this.armRoomBack);
         window.removeEventListener("popstate", this.onRoomBack);
         this.compactViewport.removeEventListener("change", this.armRoomBack);
@@ -413,6 +466,7 @@ class LoggedInView extends React.Component<IProps, IState> {
     };
 
     private onSync = (syncState: SyncState | null, oldSyncState: SyncState | null, data?: SyncStateData): void => {
+        if (syncState === SyncState.Prepared || syncState === SyncState.Syncing) void this.resumeView();
         const oldErrCode = (this.state.syncErrorData?.error as MatrixError)?.errcode;
         const newErrCode = (data?.error as MatrixError)?.errcode;
         if (syncState === oldSyncState && oldErrCode === newErrCode) return;
@@ -912,7 +966,7 @@ class LoggedInView extends React.Component<IProps, IState> {
                                 ref={this.refreshButton}
                                 data-ready={this.state.refreshReady}
                                 className="mx_MatrixChat_refresh"
-                                onClick={() => PlatformPeg.get()?.reload()}
+                                onClick={this.refreshView}
                             >
                                 {_t("action|refresh")}
                             </button>
