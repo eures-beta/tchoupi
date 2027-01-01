@@ -46,3 +46,27 @@ Please see LICENSE files in the repository root for full details.
         color: $secondary-content;
     }
 }
+
+@container roomview (max-width: 640px) {
+    .mx_NewRoomIntro {
+        margin: 16px 8px;
+        overflow-wrap: anywhere;
+
+        > h2 {
+            margin-block: 12px 8px;
+        }
+
+        .mx_NewRoomIntro_buttons {
+            margin-top: 16px;
+            gap: 8px;
+
+            .mx_AccessibleButton {
+                max-width: 100%;
+                box-sizing: border-box;
+                height: auto;
+                white-space: normal;
+                text-align: start;
+            }
+        }
+    }
+}

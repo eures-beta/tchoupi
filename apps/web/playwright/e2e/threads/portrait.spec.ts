@@ -104,3 +104,17 @@ test("room controls and a long draft stay within the tablet", async ({ app, page
         expect(await element.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
     }
 });
+
+test("welcome text and space search fit in a narrow pane", async ({ app, page, user: _user }) => {
+    await page.setViewportSize({ width: 568, height: 758 });
+    const room = await app.client.createRoom({ name: "Kitchen" });
+    await page.goto("/#/room/" + room);
+    const intro = page.locator(".mx_NewRoomIntro");
+    await expect(intro).toBeVisible();
+    expect(await intro.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+    const space = await app.client.createSpace({ name: "Research".repeat(12) });
+    await page.goto("/#/room/" + space);
+    const landing = page.locator(".mx_SpaceRoomView_landing");
+    await expect(landing.locator(".mx_SearchBox")).toBeVisible();
+    expect(await landing.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+});
