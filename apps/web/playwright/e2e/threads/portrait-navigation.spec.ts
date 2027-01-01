@@ -124,6 +124,42 @@ test("refresh keeps the visible paragraph in a scrolled room", async ({ app, pag
     await expect.poll(async () => Math.abs((await marker.boundingBox())!.y - before)).toBeLessThan(3);
 });
 
+test("a pull at the first event does not have to scroll through a blank page", async ({
+    app,
+    page,
+    bot,
+    browserName,
+}) => {
+    test.skip(browserName !== "chromium", "Touch input uses Chromium CDP");
+    await page.setViewportSize({ width: 568, height: 758 });
+    const roomId = await app.client.createRoom({ name: "General" });
+    await app.client.inviteUser(roomId, bot.credentials!.userId);
+    await bot.joinRoom(roomId);
+    await page.goto("/#/room/" + roomId);
+    await bot.sendMessage(roomId, "First page " + "A paragraph. ".repeat(48));
+    const panel = page.locator(".mx_RoomView_body .mx_ScrollPanel").first();
+    await expect(panel.getByText(/^First page /)).toBeVisible();
+    await expect.poll(() => panel.evaluate((node) => node.scrollHeight - node.clientHeight)).toBeGreaterThan(0);
+    // Bring the first item into view, as a reader would, without scrolling beyond it.
+    const first = panel.locator(".mx_RoomView_MessageList > :first-child");
+    await panel.evaluate((node) => {
+        const firstItem = node.querySelector(".mx_RoomView_MessageList > :first-child")!;
+        node.scrollTop += firstItem.getBoundingClientRect().top - node.getBoundingClientRect().top - 20;
+    });
+    await expect(first).toBeInViewport();
+    await expect.poll(() => panel.evaluate((node) => node.scrollTop)).toBeLessThan(2);
+    const session = await page.context().newCDPSession(page);
+    await expect.poll(() => panel.evaluate((node) => node.contains(document.elementFromPoint(485, 380)))).toBe(true);
+    await session.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: 485, y: 380 }] });
+    await session.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: 485, y: 560 }] });
+    await expect(page.locator(".mx_MatrixChat_refresh")).toHaveAttribute("data-ready", "true");
+    const loaded = page.waitForEvent("load");
+    await session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    await loaded;
+    await expect(first).toBeInViewport();
+    await session.detach();
+});
+
 test("pull to refresh in rooms, a room and its thread uses the same restoration", async ({
     app,
     page,
