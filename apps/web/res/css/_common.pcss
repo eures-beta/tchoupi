@@ -92,6 +92,14 @@ html {
     overscroll-behavior: none;
 }
 
+/* Let the browser handle pull-to-refresh once a touch scroll reaches the top.
+   Keep the horizontal guard and the desktop trackpad behavior. */
+@media (pointer: coarse) {
+    html {
+        overscroll-behavior-y: auto;
+    }
+}
+
 body {
     /* !important because compound overrides these font settings for body */
     font: var(--cpd-font-body-md-regular) !important;

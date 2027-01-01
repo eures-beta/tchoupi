@@ -90,6 +90,7 @@ test("tablet navigation shows one view at a time and returns to a draft", async 
     await expect(composer).toHaveText("Keep me");
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect(toggle).toBeHidden();
+    await expect(page.locator("html")).toHaveCSS("overscroll-behavior-y", "none");
 });
 
 test("room controls and a long draft stay within the tablet", async ({ app, page, user: _user }) => {
@@ -206,4 +207,18 @@ test("Escape returns from the compact thread and respects the room list and wide
     await thread.getByTestId("basicmessagecomposer").press("Escape");
     await expect(room).toBeVisible();
     await expect(thread).toBeVisible();
+});
+
+test.describe("touch scrolling", () => {
+    test.use({ hasTouch: true });
+
+    test("only vertical overscroll reaches the browser on a tablet", async ({ app, page, user: _user }) => {
+        await page.setViewportSize({ width: 568, height: 640 });
+        const roomId = await app.client.createRoom({ name: "Watercooler" });
+        await page.goto("/#/room/" + roomId);
+        await expect(page.locator(".mx_MatrixChat_roomsToggle")).toBeVisible();
+        const root = page.locator("html");
+        await expect(root).toHaveCSS("overscroll-behavior-y", "auto");
+        await expect(root).toHaveCSS("overscroll-behavior-x", "none");
+    });
 });
