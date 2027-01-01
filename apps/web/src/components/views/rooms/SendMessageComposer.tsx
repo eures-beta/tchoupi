@@ -686,6 +686,7 @@ export class SendMessageComposer extends React.Component<ISendMessageComposerPro
         return (
             <div className="mx_SendMessageComposer" onClick={this.focusComposer} onKeyDown={this.onKeyDown}>
                 <BasicMessageComposer
+                    autoFocus={!window.matchMedia("(pointer: coarse)").matches}
                     onChange={this.onChange}
                     ref={this.editorRef}
                     model={this.model}
