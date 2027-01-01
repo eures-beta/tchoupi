@@ -276,7 +276,12 @@ Please see LICENSE files in the repository root for full details.
 
 @container composer (max-width: 600px) {
     .mx_MessageComposer .mx_MessageComposer_wrapper {
-        padding-inline: 12px;
+        padding-inline-end: 12px;
+
+        /* Keep the room or thread's existing gutter for the absolutely positioned lock. */
+        &:not(:has(.mx_MessageComposer_e2eIconWrapper)) {
+            padding-inline-start: 12px;
+        }
     }
 
     .mx_MessageComposer .mx_MessageComposer_wrapper:has(.mx_MessageComposer_avatar) {

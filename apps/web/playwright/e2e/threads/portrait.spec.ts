@@ -99,6 +99,10 @@ test("room controls and a long draft stay within the tablet", async ({ app, page
     const header = page.locator(".mx_RoomHeader");
     await expect(header.getByText("Watercooler", { exact: true }).first()).toBeVisible();
     const composer = page.locator(".mx_RoomView_body").getByTestId("basicmessagecomposer");
+    const lock = page.locator(".mx_MessageComposer_e2eIconWrapper");
+    await expect(lock).toBeVisible();
+    const lockBox = (await lock.boundingBox())!;
+    expect((await composer.boundingBox())!.x).toBeGreaterThan(lockBox.x + lockBox.width);
     await composer.fill("A".repeat(150));
     for (const selector of [".mx_RoomHeader", ".mx_MessageComposer_row", ".mx_MessageComposer_actions"]) {
         const element = page.locator(selector).first();
