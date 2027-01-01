@@ -94,6 +94,62 @@ Please see LICENSE files in the repository root for full details.
         }
     }
 
+    /* Login, verification and key setup use different children of the same modal. */
+    .mx_AuthPage .mx_AuthPage_modalContent {
+        overflow-wrap: anywhere;
+
+        > *,
+        .mx_Dialog,
+        .mx_Dialog_content,
+        .mx_CompleteSecurityBody,
+        .mx_EncryptionCard,
+        .mx_EncryptionCard_buttons > *,
+        .mx_DefaultWelcome_buttons a,
+        .mx_InteractiveAuthEntryComponents_passwordSection {
+            min-width: 0;
+            max-width: 100%;
+            box-sizing: border-box;
+        }
+
+        .mx_CompleteSecurityBody,
+        .mx_SetupEncryptionBody {
+            width: 100%;
+        }
+
+        .mx_CompleteSecurityBody {
+            padding: clamp(12px, 4vw, 20px);
+        }
+
+        .mx_CompleteSecurity_header:has(.mx_CompleteSecurity_skip) {
+            padding-inline-end: 32px;
+        }
+
+        .mx_CompleteSecurity_actionRow,
+        .mx_Register_footerActions,
+        .mx_InteractiveAuthEntryComponents_sso_buttons {
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+
+        .mx_EncryptionCard_buttons > *,
+        .mx_CompleteSecurity_actionRow .mx_AccessibleButton {
+            white-space: normal;
+            height: auto;
+            min-height: 36px;
+        }
+    }
+
+    .mx_LoginWithQR_dialog .mx_Dialog {
+        padding: 16px;
+        max-width: 100%;
+        box-sizing: border-box;
+
+        .mx_LoginWithQR {
+            max-width: 100%;
+            min-height: 0;
+        }
+    }
+
     .mx_AuthPage .tc_footer_wrapper {
         padding-block: 12px;
         overflow-wrap: anywhere;
