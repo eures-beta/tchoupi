@@ -137,6 +137,10 @@ describe("TextualBodyView", () => {
         render(<TextualBodyView vm={vm} body={<div>Body content</div>} />);
 
         expect(screen.getByRole("link")).toHaveAttribute("href", "https://example.org/#/room/!room:example.org/$event");
+        const marker = screen.getByRole("button", { name: "(edited)" });
+        const wrapper = marker.closest("[data-textual-body-annotation-wrapper]");
+        expect(wrapper?.firstElementChild).toEqual(screen.getByRole("link"));
+        expect(marker.parentElement).toBe(wrapper);
         expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
         expect(screen.getByText("(Visible to you while moderation is pending)")).toBeInTheDocument();
 

@@ -93,6 +93,23 @@
     text-align: inherit;
 }
 
+/* In a bubble the timestamp shares the last row with the edit action.
+   Reserve its space on that row only, including for very short messages. */
+.root[data-event-layout="bubble"] .annotated:has(> .editedMarker) {
+    flex-wrap: wrap;
+    min-width: 0;
+    overflow-wrap: anywhere;
+
+    > :first-child {
+        flex-basis: 100%;
+    }
+
+    > .annotation {
+        margin-inline-start: 0;
+        margin-inline-end: var(--event-tile-time-space, 0px);
+    }
+}
+
 .editedMarker:focus-visible {
     border-radius: var(--cpd-space-0-5x);
 }
