@@ -318,25 +318,60 @@ class LoggedInView extends React.Component<IProps, IState> {
         history.pushState({ ...history.state, mxRoomBack: "room" }, "");
     };
 
+    // Android Chrome can skip script-created history entries on consecutive
+    // system Back presses. Handle its native close request while reading a
+    // compact conversation. Browser history still handles toolbar navigation.
+    private roomCloseWatcher?: EventTarget & { destroy(): void };
+
+    private readonly syncRoomCloseWatcher = (): void => {
+        const { CloseWatcher } = window as Window & {
+            CloseWatcher?: new () => EventTarget & { destroy(): void };
+        };
+        if (
+            !CloseWatcher ||
+            !this.compactViewport.matches ||
+            !window.matchMedia("(pointer: coarse)").matches ||
+            this.state.roomListOpen ||
+            this.props.page_type !== "room_view" ||
+            !this.props.currentRoomId
+        ) {
+            this.roomCloseWatcher?.destroy();
+            this.roomCloseWatcher = undefined;
+            return;
+        }
+        if (this.roomCloseWatcher) return;
+        this.roomCloseWatcher = new CloseWatcher();
+        this.roomCloseWatcher.addEventListener("close", () => {
+            this.roomCloseWatcher = undefined;
+            const stayInRoom = this.backToParent();
+            // The browser destroys a watcher after one close request.
+            if (stayInRoom && this.roomPane.current) this.syncRoomCloseWatcher();
+        });
+    };
+
     private readonly onRoomBack = (event: PopStateEvent): void => {
         if (!this.compactViewport.matches || event.state?.mxRoomBack !== "list" || this.state.roomListOpen) return;
         if (!this.props.currentRoomId || this.props.page_type !== "room_view") return;
-        const back = this._roomView.current?.compactThreadBack;
-        if (Modal.hasDialogs()) {
-            this.armRoomBack();
-        } else if (back) {
-            back.click();
-            this.armRoomBack();
-        } else {
-            this.setState({ roomListOpen: true });
-        }
+        if (this.backToParent()) this.armRoomBack();
     };
+
+    private backToParent(): boolean {
+        if (Modal.hasDialogs()) return true;
+        const back = this._roomView.current?.compactThreadBack;
+        if (back) {
+            back.click();
+            return true;
+        }
+        this.setState({ roomListOpen: true });
+        return false;
+    }
 
     private readonly dismissRoomList = (): void => {
         if (this.state.roomListOpen) this.setState({ roomListOpen: false });
     };
 
     public componentDidUpdate(previous: IProps, previousState: IState): void {
+        this.syncRoomCloseWatcher();
         if (previousState.roomListOpen && !this.state.roomListOpen) this.armRoomBack();
         if (previous.currentRoomId !== this.props.currentRoomId || previous.page_type !== this.props.page_type) {
             this.restoration?.abort();
@@ -349,6 +384,8 @@ class LoggedInView extends React.Component<IProps, IState> {
     public componentDidMount(): void {
         window.addEventListener("hashchange", this.armRoomBack);
         window.addEventListener("popstate", this.onRoomBack);
+        this.compactViewport.addEventListener("change", this.syncRoomCloseWatcher);
+        this.syncRoomCloseWatcher();
         this.compactViewport.addEventListener("change", this.armRoomBack);
         this.armRoomBack();
         void this.resumeView();
@@ -435,6 +472,8 @@ class LoggedInView extends React.Component<IProps, IState> {
         this.restoration?.abort();
         window.removeEventListener("hashchange", this.armRoomBack);
         window.removeEventListener("popstate", this.onRoomBack);
+        this.compactViewport.removeEventListener("change", this.syncRoomCloseWatcher);
+        this.roomCloseWatcher?.destroy();
         this.compactViewport.removeEventListener("change", this.armRoomBack);
         if (this.roomSelectionToken) dis.unregister(this.roomSelectionToken);
         this.compactViewport.removeEventListener("change", this.dismissRoomList);
