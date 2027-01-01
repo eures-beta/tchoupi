@@ -48,6 +48,7 @@ describe("ThreadView", () => {
     let room: Room;
     let rootEvent: MatrixEvent;
 
+    const closeThread = vi.fn();
     let changeEvent: (event: MatrixEvent) => void;
 
     function TestThreadView({ initialEvent }: { initialEvent?: MatrixEvent }) {
@@ -63,7 +64,7 @@ describe("ThreadView", () => {
                 >
                     <ThreadView
                         room={room}
-                        onClose={vi.fn()}
+                        onClose={closeThread}
                         mxEvent={event}
                         initialEvent={initialEvent}
                         resizeNotifier={new ResizeNotifier()}
@@ -140,6 +141,14 @@ describe("ThreadView", () => {
 
         DMRoomMap.makeShared(mockClient);
         vi.spyOn(DMRoomMap.shared(), "getUserIdForRoomId").mockReturnValue(SENDER);
+    });
+
+    it("returns directly to the room regardless of panel history", async () => {
+        const { container } = await getComponent();
+        const back = container.querySelector<HTMLButtonElement>(".mx_ThreadView_roomBack")!;
+        expect(back).toHaveTextContent(room.name);
+        await userEvent.click(back);
+        expect(closeThread).toHaveBeenCalled();
     });
 
     it("does not include pending root event in the timeline twice", async () => {

@@ -30,3 +30,60 @@ Please see LICENSE files in the repository root for full details.
         opacity: 0.8;
     }
 }
+
+.mx_ThreadView_roomBack {
+    display: none;
+}
+
+/* Measure after the room list has taken its share. Leave the timeline at
+   its original width underneath, so opening a thread never reflows it. */
+.mx_RoomView:not(.mx_RoomView_immersive) > .mx_MainSplit {
+    container: conversation / inline-size;
+    position: relative;
+}
+
+@container conversation (width < 900px) {
+    .mx_MainSplit > .mx_RoomView_body:has(+ .mx_RightPanel_ResizeWrapper .mx_ThreadView) {
+        visibility: hidden;
+        pointer-events: none;
+    }
+
+    .mx_MainSplit > .mx_RightPanel_ResizeWrapper:has(.mx_ThreadView) {
+        /* Override only the inline dimensions applied by re-resizable. */
+        position: absolute !important;
+        inset: 0;
+        width: 100% !important;
+        min-width: 0 !important;
+        max-width: none !important;
+
+        .mx_ResizeHandle--horizontal,
+        .mx_ThreadView > .mx_BaseCard_header > button {
+            display: none;
+        }
+
+        .mx_ThreadView_roomBack {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            min-width: 0;
+            min-height: 44px;
+            padding: 4px;
+            margin-inline-end: 8px;
+            background: none;
+            border: none;
+            color: inherit;
+            font: inherit;
+            cursor: pointer;
+
+            svg {
+                flex-shrink: 0;
+            }
+
+            bdi {
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+        }
+    }
+}
