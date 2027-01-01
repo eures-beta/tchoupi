@@ -477,6 +477,18 @@ class LoggedInView extends React.Component<IProps, IState> {
 
         const roomAction = getKeyBindingsManager().getRoomAction(ev);
         switch (roomAction) {
+            case KeyBindingAction.DismissReadMarker: {
+                const nativeEvent = "nativeEvent" in ev ? ev.nativeEvent : ev;
+                if (ev.defaultPrevented || nativeEvent.isComposing || Modal.hasDialogs() || this.state.roomListOpen) {
+                    break;
+                }
+                const back = this._roomView.current?.compactThreadBack;
+                if (back) {
+                    if (!ev.repeat) back.click();
+                    handled = true;
+                }
+                break;
+            }
             case KeyBindingAction.ScrollUp:
             case KeyBindingAction.ScrollDown:
             case KeyBindingAction.JumpToFirstMessage:
@@ -735,7 +747,11 @@ class LoggedInView extends React.Component<IProps, IState> {
             </div>
         );
 
-        const roomView = <div className="mx_RoomView_wrapper" ref={this.roomPane}>{pageElement}</div>;
+        const roomView = (
+            <div className="mx_RoomView_wrapper" ref={this.roomPane}>
+                {pageElement}
+            </div>
+        );
 
         let content: React.ReactNode;
         const resizerViewModel = !moduleRenderer ? this.getResizerViewModel() : undefined;

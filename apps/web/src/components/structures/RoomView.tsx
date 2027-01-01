@@ -147,7 +147,7 @@ import { EventPresentationContextProvider } from "../../utils/EventPresentationC
 
 const DEBUG = false;
 const PREVENT_MULTIPLE_JITSI_WITHIN = 30_000;
-let debuglog = function (msg: string): void {};
+let debuglog = function (_msg: string): void {};
 
 const BROWSER_SUPPORTS_SANDBOX = "sandbox" in document.createElement("iframe");
 
@@ -1180,12 +1180,20 @@ export class RoomView extends React.Component<IRoomProps, IRoomState> {
         }
     };
 
+    // The compact layout already has a single return action that restores focus without scrolling.
+    public get compactThreadBack(): HTMLButtonElement | null {
+        const button = this.roomView.current?.querySelector<HTMLButtonElement>(".mx_ThreadView_roomBack");
+        return button?.getClientRects().length && getComputedStyle(button).visibility === "visible" ? button : null;
+    }
+
     private onReactKeyDown = (ev: React.KeyboardEvent): void => {
         let handled = false;
 
         const action = getKeyBindingsManager().getRoomAction(ev);
         switch (action) {
             case KeyBindingAction.DismissReadMarker:
+                // Let LoggedInView handle the same Escape even if focus is outside the timeline.
+                if (this.compactThreadBack) return;
                 void this.activeTimelinePanel?.forgetReadMarker();
                 this.jumpToLiveTimeline();
                 handled = true;

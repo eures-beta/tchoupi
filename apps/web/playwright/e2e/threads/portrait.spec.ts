@@ -163,3 +163,47 @@ test("selecting a room never strands the user in its compact thread", async ({ a
     await expect(room).toBeVisible();
     await expect(thread).toBeVisible();
 });
+
+test("Escape returns from the compact thread and respects the room list and wide layout", async ({
+    app,
+    page,
+    bot,
+}) => {
+    await page.setViewportSize({ width: 900, height: 1400 });
+    const roomId = await app.client.createRoom({ name: "Watercooler" });
+    await app.client.inviteUser(roomId, bot.credentials!.userId);
+    await bot.joinRoom(roomId);
+    await page.goto("/#/room/" + roomId);
+    const { event_id: id } = await bot.sendMessage(roomId, "A question");
+    await bot.sendMessage(roomId, "An answer", id);
+    const room = page.locator(".mx_RoomView_body");
+    const composer = room.getByTestId("basicmessagecomposer");
+    const thread = page.locator(".mx_ThreadView");
+    const summary = room.getByTestId("thread-summary");
+    await composer.fill("Preserved room draft");
+    await summary.click();
+    await expect(room).toBeHidden();
+    await thread.getByTestId("basicmessagecomposer").fill("Thread draft");
+    await page.keyboard.press("Escape");
+    await expect(thread).toBeHidden();
+    await expect(composer).toHaveText("Preserved room draft");
+    await summary.click();
+    await expect(thread.getByTestId("basicmessagecomposer")).toHaveText("Thread draft");
+
+    await page.setViewportSize({ width: 568, height: 758 });
+    await page.locator(".mx_MatrixChat_roomsToggle").click();
+    await expect(page.locator("#left-panel")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.locator("#left-panel")).toBeHidden();
+    await expect(thread).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(room).toBeVisible();
+    await expect(thread).toBeHidden();
+
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await summary.click();
+    await expect(thread).toBeVisible();
+    await thread.getByTestId("basicmessagecomposer").press("Escape");
+    await expect(room).toBeVisible();
+    await expect(thread).toBeVisible();
+});

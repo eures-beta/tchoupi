@@ -364,6 +364,8 @@ export default class ThreadView extends React.Component<IProps, IState> {
             <div className="mx_BaseCard_header_title">
                 <button
                     type="button"
+                    id="mx_ThreadView_roomBack"
+                    aria-keyshortcuts="Escape"
                     className="mx_ThreadView_roomBack"
                     ref={this.roomBack}
                     onClick={this.returnToRoom}
