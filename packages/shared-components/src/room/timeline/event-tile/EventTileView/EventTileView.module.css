@@ -759,6 +759,14 @@
         border-end-end-radius: var(--event-tile-bubble-corner-radius);
     }
 
+    /* The textual body places the edit action below the text. Keep the
+       timestamp beside it instead of reserving a column on every line. */
+    .line:not(.lineMedia):has(> .slotBody > [data-event-layout="bubble"] [data-textual-body-edited-marker]) {
+        --event-tile-time-space: 80px;
+        padding-inline-end: var(--event-tile-bubble-gutter);
+        max-width: min(100%, max(22rem, var(--event-tile-bubble-line-max-width)));
+    }
+
     /* Media bodies provide their own appearance and dimensions. The shell
        removes message padding while retaining the normal bubble width. */
     .lineMedia {
