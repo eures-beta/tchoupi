@@ -145,3 +145,38 @@ Please see LICENSE files in the repository root for full details.
 .mx_RoomHeader .mx_RoomHeader_toggled {
     fill: var(--cpd-color-icon-accent-primary);
 }
+
+/* Use the space left by the room list, including in a narrow desktop pane. */
+@container roomview (max-width: 600px) {
+    .mx_RoomHeader {
+        padding-inline: 8px;
+        gap: 4px;
+    }
+
+    .mx_RoomHeader_infoWrapper {
+        gap: 6px;
+    }
+
+    .mx_RoomHeader_info {
+        padding-inline-end: 4px;
+        padding-right: 4px;
+    }
+
+    .mx_RoomHeader .mx_FacePile {
+        gap: 2px;
+    }
+}
+
+@container roomview (max-width: 380px) {
+    .mx_RoomHeader {
+        flex-wrap: wrap;
+        height: auto;
+        min-height: 64px;
+        padding-block: 4px;
+    }
+
+    .mx_RoomHeader_infoWrapper {
+        flex-basis: 100%;
+        height: auto;
+    }
+}

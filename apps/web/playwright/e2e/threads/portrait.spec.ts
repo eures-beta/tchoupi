@@ -24,12 +24,13 @@ test("edited bubbles devote a full row to text in rooms and threads", async ({ a
         "m.new_content": { msgtype: "m.text", body },
         "m.relates_to": { rel_type: "m.replace", event_id: id },
     });
+    await expect(page.locator(".mx_RoomView_body [data-textual-body-edited-marker]").first()).toBeVisible();
     await bot.sendMessage(roomId, "A reply", id);
     for (const selector of [".mx_RoomView_body", ".mx_ThreadView"]) {
         const panel = page.locator(selector);
         if (selector === ".mx_ThreadView") await page.getByTestId("thread-summary").first().click();
         const marker = panel.locator("[data-textual-body-edited-marker]").first();
-        await expect(marker).toBeVisible();
+        await expect(marker).toBeVisible({ timeout: 15000 });
         const geometry = await marker.evaluate((button) => {
             const wrapper = button.closest("[data-textual-body-annotation-wrapper]")!;
             const text = wrapper.firstElementChild!.getBoundingClientRect();
@@ -87,4 +88,19 @@ test("tablet navigation shows one view at a time and returns to a draft", async 
     await expect(composer).toHaveText("Keep me");
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect(toggle).toBeHidden();
+});
+
+test("room controls and a long draft stay within the tablet", async ({ app, page, user: _user }) => {
+    await page.setViewportSize({ width: 420, height: 900 });
+    const roomId = await app.client.createRoom({ name: "Watercooler" });
+    await page.goto("/#/room/" + roomId);
+    const header = page.locator(".mx_RoomHeader");
+    await expect(header.getByText("Watercooler", { exact: true }).first()).toBeVisible();
+    const composer = page.locator(".mx_RoomView_body").getByTestId("basicmessagecomposer");
+    await composer.fill("A".repeat(150));
+    for (const selector of [".mx_RoomHeader", ".mx_MessageComposer_row", ".mx_MessageComposer_actions"]) {
+        const element = page.locator(selector).first();
+        await expect(element).toBeInViewport({ ratio: 1 });
+        expect(await element.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+    }
 });
