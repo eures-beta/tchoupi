@@ -268,3 +268,45 @@ Please see LICENSE files in the repository root for full details.
         left: 0;
     }
 }
+
+/* The thread composer does not live inside the roomview container. */
+.mx_MessageComposer {
+    container: composer / inline-size;
+}
+
+@container composer (max-width: 600px) {
+    .mx_MessageComposer .mx_MessageComposer_wrapper {
+        padding-inline: 12px;
+    }
+
+    .mx_MessageComposer .mx_MessageComposer_wrapper:has(.mx_MessageComposer_avatar) {
+        padding-inline-start: 52px;
+
+        .mx_MessageComposer_avatar {
+            left: 10px;
+        }
+    }
+
+    .mx_MessageComposer_row {
+        min-width: 0;
+    }
+
+    .mx_MessageComposer_input {
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+
+    .mx_MessageComposer_actions {
+        flex-shrink: 0;
+        gap: 2px;
+    }
+
+    /* The placeholder must not determine the width of the editable text. */
+    .mx_BasicMessageComposer .mx_BasicMessageComposer_inputEmpty > :first-child::before {
+        position: absolute;
+        width: 100%;
+        height: auto;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+}
