@@ -36,6 +36,8 @@ import { SettingLevel } from "../../settings/SettingLevel";
 import PlatformPeg from "../../PlatformPeg";
 import { hideToast as hideServerLimitToast, showToast as showServerLimitToast } from "../../toasts/ServerLimitToast";
 import { Action } from "../../dispatcher/actions";
+import { type ActionPayload } from "../../dispatcher/payloads";
+import { RightPanelPhases } from "../../stores/right-panel/RightPanelStorePhases";
 import LeftPanel from "./LeftPanel";
 import { type ViewRoomDeltaPayload } from "../../dispatcher/payloads/ViewRoomDeltaPayload";
 import NonUrgentToastContainer from "./NonUrgentToastContainer";
@@ -151,6 +153,25 @@ class LoggedInView extends React.Component<IProps, IState> {
         this._roomView = React.createRef();
     }
 
+    private readonly roomPane = React.createRef<HTMLDivElement>();
+    private roomSelectionToken?: string;
+
+    private readonly onRoomSelection = (payload: ActionPayload): void => {
+        if (payload.action !== Action.ViewRoom || payload.metricsTrigger !== "RoomList" || !payload.room_id) return;
+        this.dismissRoomList();
+
+        // The panel store remembers the last open card separately for each room.
+        // Match the conversation container in _MainSplit.pcss, even when reselecting a room.
+        const panel = this.context.rightPanelStore;
+        const width = this.roomPane.current?.clientWidth;
+        if (
+            (this.compactViewport.matches || (width !== undefined && width > 0 && width < 900)) &&
+            panel.currentCardForRoom(payload.room_id).phase === RightPanelPhases.ThreadView
+        ) {
+            panel.hide(payload.room_id);
+        }
+    };
+
     private readonly compactViewport = window.matchMedia("(max-width: 768px)");
 
     private readonly dismissRoomList = (): void => {
@@ -164,6 +185,7 @@ class LoggedInView extends React.Component<IProps, IState> {
     }
 
     public componentDidMount(): void {
+        this.roomSelectionToken = dis.register(this.onRoomSelection);
         this.compactViewport.addEventListener("change", this.dismissRoomList);
         document.addEventListener("keydown", this.onNativeKeyDown, false);
         this.context.legacyCallHandler.addListener(LegacyCallHandlerEvent.CallState, this.onCallState);
@@ -243,6 +265,7 @@ class LoggedInView extends React.Component<IProps, IState> {
     };
 
     public componentWillUnmount(): void {
+        if (this.roomSelectionToken) dis.unregister(this.roomSelectionToken);
         this.compactViewport.removeEventListener("change", this.dismissRoomList);
         document.removeEventListener("keydown", this.onNativeKeyDown, false);
         this.context.legacyCallHandler.removeListener(LegacyCallHandlerEvent.CallState, this.onCallState);
@@ -712,7 +735,7 @@ class LoggedInView extends React.Component<IProps, IState> {
             </div>
         );
 
-        const roomView = <div className="mx_RoomView_wrapper">{pageElement}</div>;
+        const roomView = <div className="mx_RoomView_wrapper" ref={this.roomPane}>{pageElement}</div>;
 
         let content: React.ReactNode;
         const resizerViewModel = !moduleRenderer ? this.getResizerViewModel() : undefined;
