@@ -247,6 +247,12 @@ export default class MatrixChat extends React.PureComponent<IProps, IState> {
 
     // What to focus on next component update, if anything
     private focusNext: FocusNextType;
+
+    // Reading a room or opening a thread should not summon the on-screen keyboard.
+    // Explicit focus requests (reply, edit, keyboard shortcuts) still take precedence.
+    private get autoFocusComposer(): boolean {
+        return !window.matchMedia("(pointer: coarse)").matches;
+    }
     private subTitleStatus: string;
     private prevWindowWidth: number;
 
@@ -957,11 +963,12 @@ export default class MatrixChat extends React.PureComponent<IProps, IState> {
                     RightPanelStore.instance.setCards([{ phase: RightPanelPhases.ThreadPanel }, threadViewCard]);
                 }
 
-                // Focus the composer
-                dis.dispatch({
-                    action: Action.FocusSendMessageComposer,
-                    context: TimelineRenderingType.Thread,
-                });
+                if (this.autoFocusComposer) {
+                    dis.dispatch({
+                        action: Action.FocusSendMessageComposer,
+                        context: TimelineRenderingType.Thread,
+                    });
+                }
 
                 break;
             }
@@ -1058,7 +1065,7 @@ export default class MatrixChat extends React.PureComponent<IProps, IState> {
 
     // switch view to the given room
     private async viewRoom(roomInfo: ViewRoomPayload): Promise<void> {
-        this.focusNext = roomInfo.focusNext ?? "composer";
+        this.focusNext = roomInfo.focusNext ?? (this.autoFocusComposer ? "composer" : undefined);
 
         if (roomInfo.room_alias) {
             logger.log(`Switching to room alias ${roomInfo.room_alias} at event ${roomInfo.event_id}`);
@@ -1723,7 +1730,7 @@ export default class MatrixChat extends React.PureComponent<IProps, IState> {
                 showNotificationsToast(this.stores.notifier, false);
             }
 
-            dis.fire(Action.FocusSendMessageComposer);
+            if (this.autoFocusComposer) dis.fire(Action.FocusSendMessageComposer);
         });
 
         cli.on(HttpApiEvent.SessionLoggedOut, (errObj) => {

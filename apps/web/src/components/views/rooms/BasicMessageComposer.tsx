@@ -97,6 +97,7 @@ interface IProps {
     placeholder?: string;
     label?: string;
     initialCaret?: DocumentOffset;
+    autoFocus?: boolean;
     disabled?: boolean;
 
     onChange?(selection?: Caret, inputType?: string, diff?: IDiff): void;
@@ -769,14 +770,15 @@ export default class BasicMessageEditor extends React.Component<IProps, IState> 
             ),
         );
         // initial render of model
-        this.updateEditorState(this.getInitialCaretPosition());
+        // Moving the document selection into contenteditable also focuses it on Chrome.
+        this.updateEditorState(this.props.autoFocus === false ? undefined : this.getInitialCaretPosition());
         // attach input listener by hand so React doesn't proxy the events,
         // as the proxied event doesn't support inputType, which we need.
         this.editorRef.current?.addEventListener("beforeinput", this.onBeforeInput, true);
         this.editorRef.current?.addEventListener("input", this.onInput, true);
         this.editorRef.current?.addEventListener("compositionstart", this.onCompositionStart, true);
         this.editorRef.current?.addEventListener("compositionend", this.onCompositionEnd, true);
-        this.editorRef.current?.focus();
+        if (this.props.autoFocus !== false) this.editorRef.current?.focus();
     }
 
     private getInitialCaretPosition(): DocumentPosition {
