@@ -999,6 +999,7 @@ export default class MessagePanel extends React.Component<IProps, IState> {
                     onUnfillRequest={this.props.onUnfillRequest}
                     style={style}
                     stickyBottom={this.props.stickyBottom}
+                    canBackPaginate={this.props.canBackPaginate}
                     fixedChildren={ircResizer}
                 >
                     {topSpinner}

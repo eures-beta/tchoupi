@@ -40,6 +40,8 @@ interface IProps {
      * existing view.
      */
     stickyBottom?: boolean;
+    /** Whether the timeline can load earlier events above the visible items. */
+    canBackPaginate?: boolean;
 
     /* startAtBottom: if set to true, the view is assumed to start
      * scrolled to the bottom.
@@ -738,6 +740,13 @@ export default class ScrollPanel extends React.Component<IProps> {
         // otherwise it'll cause too much overscroll which makes it possible to entirely scroll content off-screen.
         if (contentHeight < sn.clientHeight) {
             this.minListHeight = sn.clientHeight;
+        } else if (
+            this.props.canBackPaginate === false &&
+            window.matchMedia("(max-width: 768px) and (orientation: portrait) and (pointer: coarse)").matches
+        ) {
+            // At the start of history there is no spinner to scroll past. Rounding
+            // up here would consume the first pull in up to 399px of empty space.
+            this.minListHeight = contentHeight;
         } else {
             this.minListHeight = Math.ceil(contentHeight / PAGE_SIZE) * PAGE_SIZE;
         }
