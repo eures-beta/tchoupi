@@ -197,3 +197,37 @@ test("selecting a room after reload ignores a cached thread in that room", async
     await expect(page.locator(".mx_RoomView_body")).toBeVisible();
     await expect(thread).toBeHidden();
 });
+
+test("two consecutive native close requests leave the thread then the room", async ({ app, page, bot }) => {
+    await page.setViewportSize({ width: 568, height: 758 });
+    test.skip(!(await page.evaluate(() => "CloseWatcher" in window)), "Native close requests require CloseWatcher");
+    // Android sends the close request directly. Keyboard Escape is already
+    // consumed by the application before Chromium can generate one.
+    await page.addInitScript(() => {
+        const api = window as Window & { CloseWatcher: new () => { requestClose(): void } };
+        api.CloseWatcher = new Proxy(api.CloseWatcher, {
+            construct(Target, args) {
+                const watcher = Reflect.construct(Target, args);
+                window.addEventListener("test-system-back", () => watcher.requestClose(), { once: true });
+                return watcher;
+            },
+        });
+    });
+    const systemBack = (): Promise<boolean> => page.evaluate(() => window.dispatchEvent(new Event("test-system-back")));
+    const roomId = await app.client.createRoom({ name: "Watercooler" });
+    await app.client.inviteUser(roomId, bot.credentials!.userId);
+    await bot.joinRoom(roomId);
+    await page.goto("/#/room/" + roomId);
+    const { event_id: id } = await bot.sendMessage(roomId, "A question");
+    await bot.sendMessage(roomId, "An answer", id);
+    await page.reload();
+    const room = page.locator(".mx_RoomView_body");
+    await room.getByTestId("thread-summary").tap();
+    await expect(page.locator(".mx_ThreadView")).toBeVisible();
+    await systemBack();
+    await expect(room).toBeVisible();
+    await expect(page.locator("#left-panel")).toBeHidden();
+    await systemBack();
+    await expect(page.locator("#left-panel")).toBeVisible();
+    await expect(room).toBeHidden();
+});
