@@ -62,3 +62,66 @@ Please see LICENSE files in the repository root for full details.
         opacity: 0.8;
     }
 }
+
+.mx_MatrixChat_roomsToggle {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    .mx_MatrixChat_wrapper:has(> .mx_MatrixChat_roomsToggle) {
+        flex-direction: column;
+        position: relative;
+
+        /* Leave the navigation accessible while a notification is open. */
+        .mx_ToastContainer {
+            inset: 52px 8px auto;
+            max-width: 420px;
+            overflow-wrap: anywhere;
+        }
+    }
+
+    .mx_MatrixChat_roomsToggle {
+        display: block;
+        align-self: stretch;
+        flex-shrink: 0;
+        min-height: 44px;
+        text-align: start;
+        padding-inline: 16px;
+        font: var(--cpd-font-body-md-semibold);
+        color: var(--cpd-color-text-action-accent);
+        background: $background;
+        border: 0;
+        border-bottom: 1px solid $separator;
+        cursor: pointer;
+    }
+
+    /* Keep both panels mounted. These dimensions never pass through the
+       desktop splitter's persistence callbacks. */
+    .mx_MatrixChat_roomsToggle + .mx_MatrixChat {
+        .mx_Separator {
+            display: none;
+        }
+
+        &:not(.mx_MatrixChat_roomsOpen) {
+            .mx_SpacePanel,
+            #left-panel {
+                /* react-resizable-panels sets display inline. */
+                display: none !important;
+            }
+        }
+
+        &.mx_MatrixChat_roomsOpen {
+            #left-panel {
+                flex: 1 1 0 !important;
+                min-width: 0;
+            }
+
+            [data-panel]:has(.mx_RoomView_wrapper) {
+                position: absolute !important;
+                inset: 0;
+                visibility: hidden;
+                pointer-events: none;
+            }
+        }
+    }
+}

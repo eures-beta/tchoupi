@@ -27,6 +27,8 @@ import { GroupView, SeparatorView, Panel, LeftResizablePanelView } from "@elemen
 import { isOnlyCtrlOrCmdKeyEvent, Key } from "../../Keyboard";
 import PageTypes from "../../PageTypes";
 import MediaDeviceHandler from "../../MediaDeviceHandler";
+import { _t } from "../../languageHandler";
+import UIStore from "../../stores/UIStore";
 import dis from "../../dispatcher/dispatcher";
 import { type IMatrixClientCreds } from "../../utils/createMatrixClient";
 import SettingsStore from "../../settings/SettingsStore";
@@ -99,6 +101,7 @@ interface IState {
     usageLimitDismissed: boolean;
     usageLimitEventContent?: IUsageLimit;
     usageLimitEventTs?: number;
+    roomListOpen: boolean;
     useCompactLayout: boolean;
     activeCalls: Array<MatrixCall>;
     backgroundImage?: string;
@@ -132,6 +135,7 @@ class LoggedInView extends React.Component<IProps, IState> {
         super(props, context);
 
         this.state = {
+            roomListOpen: false,
             syncErrorData: undefined,
             // use compact timeline view
             useCompactLayout: SettingsStore.getValue("useCompactLayout"),
@@ -147,7 +151,20 @@ class LoggedInView extends React.Component<IProps, IState> {
         this._roomView = React.createRef();
     }
 
+    private readonly compactViewport = window.matchMedia("(max-width: 768px)");
+
+    private readonly dismissRoomList = (): void => {
+        if (this.state.roomListOpen) this.setState({ roomListOpen: false });
+    };
+
+    public componentDidUpdate(previous: IProps): void {
+        if (previous.currentRoomId !== this.props.currentRoomId || previous.page_type !== this.props.page_type) {
+            this.dismissRoomList();
+        }
+    }
+
     public componentDidMount(): void {
+        this.compactViewport.addEventListener("change", this.dismissRoomList);
         document.addEventListener("keydown", this.onNativeKeyDown, false);
         this.context.legacyCallHandler.addListener(LegacyCallHandlerEvent.CallState, this.onCallState);
 
@@ -226,6 +243,7 @@ class LoggedInView extends React.Component<IProps, IState> {
     };
 
     public componentWillUnmount(): void {
+        this.compactViewport.removeEventListener("change", this.dismissRoomList);
         document.removeEventListener("keydown", this.onNativeKeyDown, false);
         this.context.legacyCallHandler.removeListener(LegacyCallHandlerEvent.CallState, this.onCallState);
         this._matrixClient.removeListener(ClientEvent.AccountData, this.onAccountData);
@@ -256,7 +274,7 @@ class LoggedInView extends React.Component<IProps, IState> {
         this.setState({ backgroundImage: backgroundImage ?? undefined });
     };
 
-    public canResetTimelineInRoom = (roomId: string): boolean => {
+    public canResetTimelineInRoom = (_roomId: string): boolean => {
         if (!this._roomView.current) {
             return true;
         }
@@ -412,6 +430,11 @@ class LoggedInView extends React.Component<IProps, IState> {
     Bubbling is irrelevant here as the target is the body element.
     */
     private onReactKeyDown = (ev: React.KeyboardEvent): void => {
+        if (ev.key === "Escape" && this.state.roomListOpen && !ev.defaultPrevented) {
+            this.dismissRoomList();
+            ev.stopPropagation();
+            return;
+        }
         // events caught while bubbling up on the root element
         // of this component, so something must be focused.
         this.onKeyDown(ev);
@@ -666,6 +689,7 @@ class LoggedInView extends React.Component<IProps, IState> {
         });
         const bodyClasses = classNames({
             "mx_MatrixChat": true,
+            "mx_MatrixChat_roomsOpen": this.state.roomListOpen,
             "mx_MatrixChat--with-avatar": this.state.backgroundImage,
         });
 
@@ -703,7 +727,8 @@ class LoggedInView extends React.Component<IProps, IState> {
                         className="mx_LeftPanel_panel"
                         minSize="200px"
                         maxSize="370px"
-                        defaultSize="370px"
+                        overlayOpen={this.state.roomListOpen}
+                        defaultSize={UIStore.instance.windowWidth < 1100 ? "224px" : "370px"}
                     >
                         {leftPanel}
                     </LeftResizablePanelView>
@@ -733,6 +758,17 @@ class LoggedInView extends React.Component<IProps, IState> {
                     aria-hidden={this.props.hideToSRUsers}
                 >
                     <ToastContainer />
+                    {resizerViewModel && (
+                        <button
+                            type="button"
+                            className="mx_MatrixChat_roomsToggle"
+                            aria-expanded={this.state.roomListOpen}
+                            aria-controls="left-panel"
+                            onClick={() => this.setState(({ roomListOpen }) => ({ roomListOpen: !roomListOpen }))}
+                        >
+                            {this.state.roomListOpen ? _t("action|back") : _t("common|rooms")}
+                        </button>
+                    )}
                     <div className={bodyClasses}>{content}</div>
                 </div>
                 <PipContainer />
