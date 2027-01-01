@@ -103,6 +103,7 @@ interface IState {
     usageLimitDismissed: boolean;
     usageLimitEventContent?: IUsageLimit;
     usageLimitEventTs?: number;
+    refreshReady: boolean;
     roomListOpen: boolean;
     useCompactLayout: boolean;
     activeCalls: Array<MatrixCall>;
@@ -137,6 +138,7 @@ class LoggedInView extends React.Component<IProps, IState> {
         super(props, context);
 
         this.state = {
+            refreshReady: false,
             roomListOpen: false,
             syncErrorData: undefined,
             // use compact timeline view
@@ -152,6 +154,61 @@ class LoggedInView extends React.Component<IProps, IState> {
 
         this._roomView = React.createRef();
     }
+
+    private readonly refreshButton = React.createRef<HTMLButtonElement>();
+    private pullStart?: { x: number; y: number };
+
+    // Chrome on some tablets never forwards overscroll from the nested timeline
+    // to the document. Observe the gesture without consuming normal scrolling.
+    private readonly onPullStart = (event: React.TouchEvent<HTMLDivElement>): void => {
+        this.cancelPull();
+        if (
+            event.touches.length !== 1 ||
+            !this.refreshButton.current?.offsetWidth ||
+            this.state.roomListOpen ||
+            this.state.activeCalls.length ||
+            Modal.hasDialogs() ||
+            // UIStore exposes dimensions but not pinch zoom.
+            // oxlint-disable-next-line no-restricted-properties
+            (window.visualViewport?.scale ?? 1) !== 1
+        ) return;
+        const target = event.target;
+        if (
+            !(target instanceof HTMLElement) ||
+            !target.closest(".mx_RoomView_wrapper, .mx_MatrixChat_mobileBar") ||
+            target.closest("input, textarea, [contenteditable], button, a, [role=slider], .mx_MessageComposer")
+        ) return;
+
+        // A drag that starts partway through history must never reload, even
+        // if it reaches the top before the finger lifts.
+        for (let node: HTMLElement | null = target; node && node !== event.currentTarget; node = node.parentElement) {
+            if (node.scrollTop > 1) return;
+        }
+        const touch = event.touches[0];
+        this.pullStart = { x: touch.clientX, y: touch.clientY };
+    };
+
+    private readonly onPullMove = (event: React.TouchEvent<HTMLDivElement>): void => {
+        if (!this.pullStart) return;
+        if (event.touches.length !== 1) return this.cancelPull();
+        const touch = event.touches[0];
+        const dy = touch.clientY - this.pullStart.y;
+        const dx = Math.abs(touch.clientX - this.pullStart.x);
+        if (dy < -8 || (dx > 12 && dx > dy)) return this.cancelPull();
+        const ready = dy >= 96 && dy > dx * 2;
+        if (ready !== this.state.refreshReady) this.setState({ refreshReady: ready });
+    };
+
+    private readonly cancelPull = (): void => {
+        this.pullStart = undefined;
+        if (this.state.refreshReady) this.setState({ refreshReady: false });
+    };
+
+    private readonly onPullEnd = (event: React.TouchEvent<HTMLDivElement>): void => {
+        const refresh = this.pullStart && this.state.refreshReady && !event.touches.length;
+        this.cancelPull();
+        if (refresh && this.refreshButton.current?.offsetWidth && !Modal.hasDialogs()) PlatformPeg.get()?.reload();
+    };
 
     private readonly roomPane = React.createRef<HTMLDivElement>();
     private roomSelectionToken?: string;
@@ -791,6 +848,10 @@ class LoggedInView extends React.Component<IProps, IState> {
         return (
             <MatrixClientContextProvider client={this._matrixClient}>
                 <div
+                    onTouchStart={this.onPullStart}
+                    onTouchMove={this.onPullMove}
+                    onTouchEnd={this.onPullEnd}
+                    onTouchCancel={this.cancelPull}
                     onPaste={this.onPaste}
                     onKeyDown={this.onReactKeyDown}
                     className={wrapperClasses}
@@ -810,6 +871,8 @@ class LoggedInView extends React.Component<IProps, IState> {
                             </button>
                             <button
                                 type="button"
+                                ref={this.refreshButton}
+                                data-ready={this.state.refreshReady}
                                 className="mx_MatrixChat_refresh"
                                 onClick={() => PlatformPeg.get()?.reload()}
                             >
