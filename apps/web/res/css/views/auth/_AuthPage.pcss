@@ -39,3 +39,68 @@ Please see LICENSE files in the repository root for full details.
         }
     }
 }
+
+/* The desktop header and form together require 706px. Let the page
+   scroll vertically when the software keyboard is open. */
+@media (max-width: 760px) {
+    .mx_AuthPage {
+        height: 100dvh;
+        min-height: 0;
+    }
+
+    .mx_AuthPage .mx_AuthPage_modal {
+        margin: 12px auto;
+        width: min(500px, 100% - 24px);
+        flex-shrink: 0;
+
+        .mx_AuthPage_modalContent {
+            flex-direction: column;
+            width: 100%;
+            min-width: 0;
+        }
+
+        .mx_AuthHeader {
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 12px;
+            padding: 12px 16px;
+            width: 100%;
+        }
+
+        .mx_AuthHeaderLogo {
+            display: block;
+            margin: 0;
+            padding: 0;
+            flex: 0 0 48px;
+        }
+
+        .mx_AuthBody_language {
+            min-width: 0;
+            margin-inline-start: auto;
+        }
+
+        .mx_AuthBody {
+            box-sizing: border-box;
+            width: 100%;
+            padding: 16px clamp(12px, 5vw, 28px);
+            border-radius: 0 0 var(--cpd-space-6x) var(--cpd-space-6x);
+            overflow-wrap: anywhere;
+        }
+
+        .mx_Field,
+        .mx_Field input {
+            min-width: 0;
+        }
+    }
+
+    .mx_AuthPage .tc_footer_wrapper {
+        padding-block: 12px;
+        overflow-wrap: anywhere;
+    }
+}
+
+/* Tchap's header normally offsets a wrapper gutter that AuthPage lacks. */
+.mx_AuthPage .fr-header__body-row {
+    margin-inline: 0;
+}
