@@ -63,6 +63,8 @@ test("a compact thread preserves the draft and leaves the room alongside on wide
     await expect(back).toContainText("Watercooler");
     await expect(room).toBeHidden();
     await expect(page.getByTestId("basicmessagecomposer").filter({ visible: true })).toHaveCount(1);
+    await page.setViewportSize({ width: 568, height: 758 });
+    await expect(back).toBeVisible();
     await back.click();
     await expect(composer).toHaveText("Unsent draft");
     await summary.click();

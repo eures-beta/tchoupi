@@ -72,9 +72,12 @@ Please see LICENSE files in the repository root for full details.
         flex-direction: column;
         position: relative;
 
-        /* Leave the navigation accessible while a notification is open. */
+        /* Leave the room switcher (44px) and the thread header (64px)
+           accessible even when device verification is pending. */
         .mx_ToastContainer {
-            inset: 52px 8px auto;
+            inset: 116px 8px auto;
+            max-height: max(100px, 100dvh - 212px);
+            overflow-y: auto;
             max-width: 420px;
             overflow-wrap: anywhere;
         }
