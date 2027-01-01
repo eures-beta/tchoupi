@@ -40,3 +40,33 @@ test("edited bubbles devote a full row to text in rooms and threads", async ({ a
         expect(geometry.ratio).toBeGreaterThan(0.75);
     }
 });
+
+test("a compact thread preserves the draft and leaves the room alongside on wide screens", async ({
+    app,
+    page,
+    bot,
+}) => {
+    await page.setViewportSize({ width: 900, height: 1400 });
+    const roomId = await app.client.createRoom({ name: "Watercooler" });
+    await app.client.inviteUser(roomId, bot.credentials!.userId);
+    await bot.joinRoom(roomId);
+    await page.goto("/#/room/" + roomId);
+    const { event_id: id } = await bot.sendMessage(roomId, "A question");
+    await bot.sendMessage(roomId, "An answer", id);
+    const room = page.locator(".mx_RoomView_body");
+    const composer = room.getByTestId("basicmessagecomposer");
+    await composer.fill("Unsent draft");
+    const summary = room.getByTestId("thread-summary");
+    await summary.click();
+    const back = page.locator(".mx_ThreadView_roomBack");
+    await expect(back).toContainText("Watercooler");
+    await expect(room).toBeHidden();
+    await expect(page.getByTestId("basicmessagecomposer").filter({ visible: true })).toHaveCount(1);
+    await back.click();
+    await expect(composer).toHaveText("Unsent draft");
+    await summary.click();
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await expect(room).toBeVisible();
+    await expect(page.locator(".mx_ThreadView")).toBeVisible();
+    await expect(back).toBeHidden();
+});

@@ -47,6 +47,7 @@ import PosthogTrackers from "../../PosthogTrackers";
 import { type ButtonEvent } from "../views/elements/AccessibleButton";
 import Spinner from "../views/elements/Spinner";
 import { type ComposerInsertPayload, ComposerType } from "../../dispatcher/payloads/ComposerInsertPayload";
+import ChevronLeftIcon from "@vector-im/compound-design-tokens/assets/web/icons/chevron-left";
 import Heading from "../views/typography/Heading";
 import { type ThreadPayload } from "../../dispatcher/payloads/ThreadPayload";
 import { ScopedRoomContextProvider } from "../../contexts/ScopedRoomContext.tsx";
@@ -82,6 +83,14 @@ export default class ThreadView extends React.Component<IProps, IState> {
     private layoutWatcherRef?: string;
     private timelinePanel = createRef<TimelinePanel>();
     private card = createRef<HTMLDivElement>();
+    private readonly roomBack = createRef<HTMLButtonElement>();
+    private returnTarget?: HTMLElement;
+
+    private readonly returnToRoom = (): void => {
+        const target = this.returnTarget;
+        this.props.onClose();
+        requestAnimationFrame(() => target?.isConnected && target.focus({ preventScroll: true }));
+    };
 
     // Set by setEventId in ctor.
     private eventId!: string;
@@ -103,6 +112,10 @@ export default class ThreadView extends React.Component<IProps, IState> {
     }
 
     public componentDidMount(): void {
+        const active = document.activeElement;
+        if (active instanceof HTMLElement && active.closest(".mx_RoomView_body")) this.returnTarget = active;
+        if (this.roomBack.current?.getClientRects().length) this.roomBack.current.focus({ preventScroll: true });
+
         this.setupThreadListeners(this.state.thread);
 
         this.layoutWatcherRef = SettingsStore.watchSetting("layout", null, (...[, , , value]) =>
@@ -349,6 +362,16 @@ export default class ThreadView extends React.Component<IProps, IState> {
     private renderThreadViewHeader = (): JSX.Element => {
         return (
             <div className="mx_BaseCard_header_title">
+                <button
+                    type="button"
+                    className="mx_ThreadView_roomBack"
+                    ref={this.roomBack}
+                    onClick={this.returnToRoom}
+                >
+                    <ChevronLeftIcon aria-hidden="true" />
+                    {_t("action|back")}
+                    <bdi>{this.props.room.name}</bdi>
+                </button>
                 <Heading size="4" className="mx_BaseCard_header_title_heading">
                     {_t("common|thread")}
                 </Heading>
