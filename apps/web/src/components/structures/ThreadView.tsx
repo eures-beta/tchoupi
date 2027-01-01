@@ -151,8 +151,7 @@ export default class ThreadView extends React.Component<IProps, IState> {
             thread_id: null,
         });
 
-        this.state.thread?.off(ThreadEvent.NewReply, this.updateThreadRelation);
-        this.props.room.off(RoomEvent.LocalEchoUpdated, this.updateThreadRelation);
+        this.setupThreadListeners(undefined, this.state.thread);
         this.props.room.removeListener(ThreadEvent.New, this.onNewThread);
     }
 
@@ -285,12 +284,24 @@ export default class ThreadView extends React.Component<IProps, IState> {
         this.timelinePanel.current?.refreshTimeline(this.props.initialEvent?.getId());
     }
 
+    // On cold start the SDK replaces its live timeline during the first
+    // pagination. The panel may still have a window on the old, empty one.
+    private readonly onInitialThreadEvents = (thread: Thread): void => {
+        if (!thread.initialEventsFetched) return;
+        thread.off(ThreadEvent.Update, this.onInitialThreadEvents);
+        if (this.state.thread === thread && !this.card.current?.querySelector(".mx_EventTile")) {
+            this.timelinePanel.current?.refreshTimeline(this.props.initialEvent?.getId());
+        }
+    };
+
     private setupThreadListeners(thread?: Thread, oldThread?: Thread): void {
         if (oldThread) {
-            this.state.thread?.off(ThreadEvent.NewReply, this.updateThreadRelation);
+            oldThread.off(ThreadEvent.NewReply, this.updateThreadRelation);
+            oldThread.off(ThreadEvent.Update, this.onInitialThreadEvents);
             this.props.room.off(RoomEvent.LocalEchoUpdated, this.updateThreadRelation);
         }
         if (thread) {
+            if (!thread.initialEventsFetched) thread.on(ThreadEvent.Update, this.onInitialThreadEvents);
             thread.on(ThreadEvent.NewReply, this.updateThreadRelation);
             this.props.room.on(RoomEvent.LocalEchoUpdated, this.updateThreadRelation);
         }

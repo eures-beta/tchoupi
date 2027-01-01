@@ -231,3 +231,38 @@ test("two consecutive native close requests leave the thread then the room", asy
     await expect(page.locator("#left-panel")).toBeVisible();
     await expect(room).toBeHidden();
 });
+
+test("a cold encrypted thread shows its messages after delayed pagination", async ({ app, page, user: _user }) => {
+    await page.setViewportSize({ width: 568, height: 640 });
+    const roomId = await app.client.createRoom({
+        name: "Encrypted",
+        initial_state: [{ type: "m.room.encryption", state_key: "", content: { algorithm: "m.megolm.v1.aes-sha2" } }],
+    });
+    await page.goto("/#/room/" + roomId);
+    await expect(page.locator(".mx_RoomHeader")).toContainText("Encrypted");
+    const { event_id: id } = await app.client.sendMessage(roomId, "Original question");
+    await expect(page.getByText("Original question", { exact: true })).toBeVisible();
+    await app.client.sendMessage(roomId, "Private answer", id);
+    await page.reload();
+    const thread = page.locator(".mx_ThreadView");
+    await page.getByTestId("thread-summary").first().tap();
+    await expect(thread).toContainText("Private answer");
+    let resume!: () => void;
+    const ready = new Promise<void>((resolve) => {
+        resume = resolve;
+    });
+    await page.route("**/_matrix/client/**/relations/**", async (route) => {
+        await ready;
+        await route.continue();
+    });
+    const loaded = page.waitForEvent("load");
+    await page.locator(".mx_MatrixChat_refresh").tap();
+    await loaded;
+    try {
+        await expect(thread).toBeVisible({ timeout: 15000 });
+    } finally {
+        resume();
+    }
+    await expect(thread).toContainText("Original question", { timeout: 15000 });
+    await expect(thread).toContainText("Private answer");
+});

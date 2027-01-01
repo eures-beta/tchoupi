@@ -54,8 +54,10 @@ export function restoreTabletScroll(view: TabletView, signal: AbortSignal): void
     if (!position || signal.aborted) return;
     const observer = new MutationObserver(() => request());
     let frame = 0;
+    let activePanel: HTMLElement | undefined;
     const stop = (): void => {
         observer.disconnect();
+        activePanel?.removeEventListener("scroll", request);
         window.clearTimeout(timeout);
         window.cancelAnimationFrame(frame);
     };
@@ -66,19 +68,30 @@ export function restoreTabletScroll(view: TabletView, signal: AbortSignal): void
             frame = 0;
             const panel = getScrollPanel(view);
             if (!panel?.clientHeight) return;
+            // Initial decryption and read-marker placement may move the
+            // timeline again after its first paint. Keep the saved anchor
+            // until the first input, or at most until the startup deadline.
+            if (panel !== activePanel) {
+                activePanel?.removeEventListener("scroll", request);
+                activePanel = panel;
+                panel.addEventListener("scroll", request);
+            }
+            if (position.top <= 1) {
+                if (panel.scrollTop > 1) panel.scrollTop = 0;
+                return;
+            }
             if (position.token) {
                 const anchor = Array.from(panel.querySelectorAll<HTMLElement>("[data-scroll-tokens]")).find(
                     (tile) => tile.dataset.scrollTokens?.split(",").includes(position.token!),
                 );
                 if (anchor) {
-                    panel.scrollTop += anchor.getBoundingClientRect().top - panel.getBoundingClientRect().top - (position.offset ?? 0);
-                    stop();
+                    const delta = anchor.getBoundingClientRect().top - panel.getBoundingClientRect().top - (position.offset ?? 0);
+                    if (Math.abs(delta) > 1) panel.scrollTop += delta;
                     return;
                 }
             }
             if (panel.scrollHeight - panel.clientHeight >= position.top) {
-                panel.scrollTop = position.top;
-                if (!position.token) stop();
+                if (Math.abs(panel.scrollTop - position.top) > 1) panel.scrollTop = position.top;
             }
         });
     };
