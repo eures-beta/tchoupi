@@ -63,12 +63,12 @@ Please see LICENSE files in the repository root for full details.
     }
 }
 
-.mx_MatrixChat_roomsToggle {
+.mx_MatrixChat_mobileBar {
     display: none;
 }
 
 @media (max-width: 768px) {
-    .mx_MatrixChat_wrapper:has(> .mx_MatrixChat_roomsToggle) {
+    .mx_MatrixChat_wrapper:has(> .mx_MatrixChat_mobileBar) {
         flex-direction: column;
         position: relative;
 
@@ -83,10 +83,14 @@ Please see LICENSE files in the repository root for full details.
         }
     }
 
-    .mx_MatrixChat_roomsToggle {
-        display: block;
-        align-self: stretch;
+    .mx_MatrixChat_mobileBar {
+        display: flex;
+        justify-content: space-between;
         flex-shrink: 0;
+        border-bottom: 1px solid $separator;
+    }
+
+    .mx_MatrixChat_mobileBar > button {
         min-height: 44px;
         text-align: start;
         padding-inline: 16px;
@@ -94,13 +98,12 @@ Please see LICENSE files in the repository root for full details.
         color: var(--cpd-color-text-action-accent);
         background: $background;
         border: 0;
-        border-bottom: 1px solid $separator;
         cursor: pointer;
     }
 
     /* Keep both panels mounted. These dimensions never pass through the
        desktop splitter's persistence callbacks. */
-    .mx_MatrixChat_roomsToggle + .mx_MatrixChat {
+    .mx_MatrixChat_mobileBar + .mx_MatrixChat {
         .mx_Separator {
             display: none;
         }

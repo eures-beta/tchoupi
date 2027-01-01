@@ -90,6 +90,7 @@ test("tablet navigation shows one view at a time and returns to a draft", async 
     await expect(composer).toHaveText("Keep me");
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect(toggle).toBeHidden();
+    await expect(page.locator(".mx_MatrixChat_refresh")).toBeHidden();
     await expect(page.locator("html")).toHaveCSS("overscroll-behavior-y", "none");
 });
 
@@ -220,5 +221,12 @@ test.describe("touch scrolling", () => {
         const root = page.locator("html");
         await expect(root).toHaveCSS("overscroll-behavior-y", "auto");
         await expect(root).toHaveCSS("overscroll-behavior-x", "none");
+
+        const refresh = page.locator(".mx_MatrixChat_refresh");
+        await expect(refresh).toBeInViewport({ ratio: 1 });
+        const reloaded = page.waitForEvent("load");
+        await refresh.click();
+        await reloaded;
+        await expect(page.locator(".mx_RoomHeader")).toContainText("Watercooler");
     });
 });

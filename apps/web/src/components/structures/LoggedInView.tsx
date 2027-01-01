@@ -798,15 +798,24 @@ class LoggedInView extends React.Component<IProps, IState> {
                 >
                     <ToastContainer />
                     {resizerViewModel && (
-                        <button
-                            type="button"
-                            className="mx_MatrixChat_roomsToggle"
-                            aria-expanded={this.state.roomListOpen}
-                            aria-controls="left-panel"
-                            onClick={() => this.setState(({ roomListOpen }) => ({ roomListOpen: !roomListOpen }))}
-                        >
-                            {this.state.roomListOpen ? _t("action|back") : _t("common|rooms")}
-                        </button>
+                        <div className="mx_MatrixChat_mobileBar">
+                            <button
+                                type="button"
+                                className="mx_MatrixChat_roomsToggle"
+                                aria-expanded={this.state.roomListOpen}
+                                aria-controls="left-panel"
+                                onClick={() => this.setState(({ roomListOpen }) => ({ roomListOpen: !roomListOpen }))}
+                            >
+                                {this.state.roomListOpen ? _t("action|back") : _t("common|rooms")}
+                            </button>
+                            <button
+                                type="button"
+                                className="mx_MatrixChat_refresh"
+                                onClick={() => PlatformPeg.get()?.reload()}
+                            >
+                                {_t("action|refresh")}
+                            </button>
+                        </div>
                     )}
                     <div className={bodyClasses}>{content}</div>
                 </div>
