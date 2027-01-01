@@ -124,3 +124,42 @@ test("welcome text and space search fit in a narrow pane", async ({ app, page, u
     await expect(landing.locator(".mx_SearchBox")).toBeVisible();
     expect(await landing.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
 });
+
+test("selecting a room never strands the user in its compact thread", async ({ app, page, bot }) => {
+    await page.setViewportSize({ width: 900, height: 1400 });
+    const roomId = await app.client.createRoom({ name: "Watercooler" });
+    await app.client.inviteUser(roomId, bot.credentials!.userId);
+    await bot.joinRoom(roomId);
+    await page.goto("/#/room/" + roomId);
+    const { event_id: id } = await bot.sendMessage(roomId, "A question");
+    await bot.sendMessage(roomId, "An answer", id);
+    const room = page.locator(".mx_RoomView_body");
+    const composer = room.getByTestId("basicmessagecomposer");
+    const thread = page.locator(".mx_ThreadView");
+    const tile = page.locator("#left-panel").getByText("Watercooler", { exact: true }).first();
+    const summary = room.getByTestId("thread-summary");
+    await composer.fill("Draft in the room");
+    await summary.click();
+    await expect(room).toBeHidden();
+    // Dispatch to the actual room tile even when device verification covers the list.
+    await tile.dispatchEvent("click");
+    await expect(room).toBeVisible();
+    await expect(thread).toBeHidden();
+    await expect(composer).toHaveText("Draft in the room");
+
+    await page.setViewportSize({ width: 568, height: 758 });
+    await summary.click();
+    await expect(thread).toBeVisible();
+    await page.locator(".mx_MatrixChat_roomsToggle").click();
+    await tile.dispatchEvent("click");
+    await expect(page.locator("#left-panel")).toBeHidden();
+    await expect(room).toBeVisible();
+    await expect(thread).toBeHidden();
+
+    await page.setViewportSize({ width: 1600, height: 900 });
+    await summary.click();
+    await expect(thread).toBeVisible();
+    await tile.dispatchEvent("click");
+    await expect(room).toBeVisible();
+    await expect(thread).toBeVisible();
+});
