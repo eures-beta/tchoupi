@@ -13,12 +13,21 @@ import signal
 import subprocess
 import sys
 import time
-from contextlib import ExitStack
+from contextlib import ExitStack, closing
+
+import psycopg2
+
+from synapse.storage.tchoupi_locale import check_database
 
 from bootstrap import create_admin, wait_for_synapse
 
 SERVER = "tchap-fork-matrix.cleverapps.io"
 PRIVATE_DB_HOST = "postgresql-0ffacb54-4cb5-4b60-9c1d-8907bed6c441.m.ng-d054df44-7821-4a14-9449-e3bbfc3579e3.cc-ng.cloud"
+
+
+# Clever also puts extension schemas on the default search path. Keep the
+# application's schema explicit on every connection, including the pool.
+POSTGRES_OPTIONS = "-c search_path=public"
 
 
 def configuration(env):
@@ -51,6 +60,7 @@ def configuration(env):
         "host": required("POSTGRESQL_ADDON_HOST"),
         "database": required("POSTGRESQL_ADDON_DB"),
         "port": int(required("POSTGRESQL_ADDON_PORT")),
+        "options": POSTGRES_OPTIONS,
         "sslmode": "verify-full",
         "sslrootcert": "/etc/ssl/certs/ca-certificates.crt",
         "cp_min": 1,
@@ -90,6 +100,7 @@ def configuration(env):
             "name": "psycopg2",
             "args": database,
         },
+        "background_updates": {"sleep_enabled": False},
         "caches": {"global_factor": 0.1},
         "max_upload_size": "10M",
         "enable_local_media_storage": False,
@@ -110,6 +121,62 @@ def configuration(env):
             }
         ],
     }
+
+
+def connection_args(database):
+    return {
+        key: value
+        for key, value in database["args"].items()
+        if not key.startswith("cp_")
+    }
+
+
+def wait_for_private_postgres(database):
+    """The container can start before the private network route exists."""
+    args = connection_args(database)
+    if args["host"] != PRIVATE_DB_HOST:
+        return
+    for delay in (10, 20, 40, None):
+        try:
+            with closing(psycopg2.connect(**args, connect_timeout=5)):
+                return
+        except psycopg2.OperationalError as exc:
+            transient = (
+                "network is unreachable",
+                "no route to host",
+                "connection refused",
+                "timeout expired",
+                "connection timed out",
+                "temporary failure in name resolution",
+            )
+            if delay is None or not any(msg in str(exc).lower() for msg in transient):
+                raise
+            print(f"Waiting {delay}s for private PostgreSQL connectivity", flush=True)
+            time.sleep(delay)
+
+
+def wait_for_schema(database, child, timeout=120):
+    """Keep the bootstrap account and public proxy closed during deferred DDL."""
+    args = connection_args(database)
+    deadline = time.monotonic() + timeout
+    with closing(psycopg2.connect(**args, connect_timeout=10)) as conn:
+        conn.autocommit = True
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT datcollate, datctype FROM pg_database WHERE datname=current_database()"
+            )
+            collate, ctype = cur.fetchone()
+            if (collate, ctype) == ("C", "C"):
+                return
+            while child.poll() is None:
+                cur.execute("SELECT EXISTS (SELECT FROM background_updates)")
+                if not cur.fetchone()[0]:
+                    check_database(cur, collate, ctype)
+                    return
+                if time.monotonic() >= deadline:
+                    raise TimeoutError("Synapse still has pending background updates")
+                time.sleep(0.5)
+            raise RuntimeError("Synapse exited before completing migrations")
 
 
 def stop(child):
@@ -136,6 +203,7 @@ def start_synapse(config, env, stack):
         )
         stack.callback(stop, child)
     wait_for_synapse(child, 8008)
+    wait_for_schema(config["database"], child)
     return child
 
 
@@ -163,6 +231,7 @@ def main():
             raise SystemExit(0)
 
         signal.signal(signal.SIGTERM, shutdown)
+        wait_for_private_postgres(config["database"])
         if account:
             secret = secrets.token_hex(32)
             temporary = start_synapse(

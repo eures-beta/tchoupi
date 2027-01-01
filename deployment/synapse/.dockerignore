@@ -2,7 +2,12 @@
 # SPDX-License-Identifier: AGPL-3.0-only OR GPL-3.0-only
 *
 !server.py
+!tchoupi_locale.py
+!patch_synapse.py
 !bootstrap.py
 !nginx.conf
 !requirements.txt
 !Dockerfile
+!test_server.py
+!test_restore.py
+!test_postgres_locale.py

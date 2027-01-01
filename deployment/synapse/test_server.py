@@ -5,9 +5,12 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import Mock, call, patch
+
+import psycopg2
 
 from synapse.config.homeserver import HomeServerConfig
-from server import PRIVATE_DB_HOST, SERVER, configuration
+from server import PRIVATE_DB_HOST, SERVER, configuration, wait_for_private_postgres
 
 
 def environment():
@@ -26,11 +29,42 @@ def environment():
 
 
 class ServerTests(unittest.TestCase):
+    @patch("server.time.sleep")
+    @patch("server.psycopg2.connect")
+    def test_private_network_readiness(self, connect, sleep):
+        db = configuration({**environment(), "TCHAP_PRIVATE_POSTGRES": "1"})["database"]
+        offline = psycopg2.OperationalError("Network is unreachable")
+        ready = Mock()
+        connect.side_effect = [offline, offline, ready]
+        wait_for_private_postgres(db)
+        self.assertEqual(sleep.call_args_list, [call(10), call(20)])
+        ready.close.assert_called_once()
+        for attempt in connect.call_args_list:
+            self.assertEqual(attempt.kwargs["host"], PRIVATE_DB_HOST)
+            self.assertEqual(attempt.kwargs["sslmode"], "require")
+            self.assertNotIn("cp_min", attempt.kwargs)
+        connect.side_effect = offline
+        sleep.reset_mock()
+        with self.assertRaises(psycopg2.OperationalError):
+            wait_for_private_postgres(db)
+        self.assertEqual(sleep.call_args_list, [call(10), call(20), call(40)])
+        connect.side_effect = psycopg2.OperationalError(
+            "password authentication failed"
+        )
+        sleep.reset_mock()
+        with self.assertRaises(psycopg2.OperationalError):
+            wait_for_private_postgres(db)
+        sleep.assert_not_called()
+        connect.reset_mock()
+        wait_for_private_postgres(configuration(environment())["database"])
+        connect.assert_not_called()
+
     def test_wireguard_database_uses_pinned_private_member(self):
         config = configuration({**environment(), "TCHAP_PRIVATE_POSTGRES": "1"})
         db = config["database"]["args"]
         self.assertEqual(db["host"], PRIVATE_DB_HOST)
         self.assertEqual(db["port"], 8080)
+        self.assertEqual(db["options"], "-c search_path=public")
         self.assertEqual(db["sslmode"], "require")
         self.assertNotIn("sslrootcert", db)
 

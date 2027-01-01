@@ -15,9 +15,10 @@ import sys
 import tempfile
 import time
 import unittest
+from urllib.parse import quote
 
 from bootstrap import create_admin, request, wait_for_synapse
-from server import configuration, stop
+from server import configuration, stop, wait_for_schema
 from test_server import environment
 
 
@@ -50,11 +51,13 @@ def local_synapse(folder, db, shared_secret=None):
         )
         try:
             wait_for_synapse(proc, port)
+            if db["name"] == "psycopg2":
+                wait_for_schema(db, proc, timeout=30)
             yield port
-        except RuntimeError:
-            if proc.poll() is not None:
+        except (RuntimeError, TimeoutError):
+            if (folder / "test.log").exists():
                 # The test server only ever processes fictional values.
-                print((folder / "test.log").read_text()[-950:])
+                print((folder / "test.log").read_text()[-2000:])
             raise
         finally:
             stop(proc)
@@ -216,7 +219,7 @@ class RestoreTests(unittest.TestCase):
                 port,
                 "POST",
                 "/_matrix/client/v3/createRoom",
-                {"preset": "private_chat"},
+                {"preset": "private_chat", "name": "Équipe"},
                 token,
             )
             room_id = room["room_id"]
@@ -227,4 +230,22 @@ class RestoreTests(unittest.TestCase):
                 token=token,
             )
             self.assertEqual(encryption["algorithm"], "m.megolm.v1.aes-sha2")
+
+            def finds_room(term):
+                rooms = request(
+                    port,
+                    "GET",
+                    "/_synapse/admin/v1/rooms?search_term=" + quote(term),
+                    token=token,
+                )
+                return any(item["room_id"] == room_id for item in rooms["rooms"])
+
+            for _ in range(60):
+                if finds_room("quipe"):
+                    break
+                time.sleep(0.1)
+            else:
+                self.fail("Room is not visible in admin search")
+            matches = (finds_room("Équipe"), finds_room("équipe"))
             request(port, "POST", "/_matrix/client/v3/logout", {}, token)
+            return matches
