@@ -222,3 +222,46 @@ Please see LICENSE files in the repository root for full details.
         }
     }
 }
+
+.mx_SpaceRoomView {
+    container: space / inline-size;
+}
+
+@container space (max-width: 640px) {
+    .mx_SpaceRoomView .mx_MainSplit > div:first-child {
+        --innerWidth: min(428px, 100%);
+        box-sizing: border-box;
+        padding: 20px 16px;
+        min-width: 0;
+        overflow-wrap: anywhere;
+
+        h1 {
+            max-width: 100%;
+        }
+
+        .mx_SearchBox,
+        .mx_SearchBox input,
+        .mx_SpaceHierarchy_listHeader_buttons {
+            min-width: 0;
+            max-width: 100%;
+            box-sizing: border-box;
+        }
+
+        .mx_SpaceRoomView_buttons {
+            display: flex;
+            flex-wrap: wrap;
+            margin-top: 20px;
+            gap: 8px;
+
+            .mx_AccessibleButton_hasKind {
+                margin-inline: 0;
+            }
+        }
+
+        .mx_AccessibleButton {
+            max-width: 100%;
+            white-space: normal;
+            height: auto;
+        }
+    }
+}
