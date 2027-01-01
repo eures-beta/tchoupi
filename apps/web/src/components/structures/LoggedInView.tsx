@@ -268,21 +268,38 @@ class LoggedInView extends React.Component<IProps, IState> {
     private readonly roomPane = React.createRef<HTMLDivElement>();
     private roomSelectionToken?: string;
 
-    private readonly onRoomSelection = (payload: ActionPayload): void => {
-        if (payload.action !== Action.ViewRoom || payload.metricsTrigger !== "RoomList" || !payload.room_id) return;
-        this.dismissRoomList();
+    private pendingRoomSelection?: string;
 
+    private readonly onRoomSelection = (payload: ActionPayload): void => {
+        if (payload.action === Action.ActiveRoomChanged) {
+            // The first visit since reload hydrates the saved panel only
+            // during ActiveRoomChanged. Let all stores process it first.
+            const selection = this.pendingRoomSelection;
+            this.pendingRoomSelection = undefined;
+            if (selection && selection === payload.newRoomId) {
+                queueMicrotask(() => this.showSelectedRoom(selection));
+            }
+            return;
+        }
+        if (payload.action !== Action.ViewRoom || payload.metricsTrigger !== "RoomList" || !payload.room_id) return;
+        this.restoration?.abort();
+        this.dismissRoomList();
+        this.pendingRoomSelection = payload.room_id === this.props.currentRoomId ? undefined : payload.room_id;
+        this.showSelectedRoom(payload.room_id);
+    };
+
+    private showSelectedRoom(roomId: string): void {
         // The panel store remembers the last open card separately for each room.
         // Match the conversation container in _MainSplit.pcss, even when reselecting a room.
         const panel = this.context.rightPanelStore;
         const width = this.roomPane.current?.clientWidth;
         if (
             (this.compactViewport.matches || (width !== undefined && width > 0 && width < 900)) &&
-            panel.currentCardForRoom(payload.room_id).phase === RightPanelPhases.ThreadView
+            panel.currentCardForRoom(roomId).phase === RightPanelPhases.ThreadView
         ) {
-            panel.hide(payload.room_id);
+            panel.hide(roomId);
         }
-    };
+    }
 
     private readonly compactViewport = window.matchMedia("(max-width: 768px)");
 

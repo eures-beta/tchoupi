@@ -170,3 +170,30 @@ test("pull to refresh in rooms, a room and its thread uses the same restoration"
     await expect(thread).toContainText("An answer");
     await session.detach();
 });
+
+test("selecting a room after reload ignores a cached thread in that room", async ({ app, page, bot }) => {
+    await page.setViewportSize({ width: 568, height: 758 });
+    const first = await app.client.createRoom({ name: "General" });
+    const roomId = await app.client.createRoom({ name: "Watercooler" });
+    await app.client.inviteUser(roomId, bot.credentials!.userId);
+    await bot.joinRoom(roomId);
+    await page.goto("/#/room/" + roomId);
+    const { event_id: id } = await bot.sendMessage(roomId, "A question");
+    await bot.sendMessage(roomId, "An answer", id);
+    const toggle = page.locator(".mx_MatrixChat_roomsToggle");
+    const list = page.locator("#left-panel");
+    const thread = page.locator(".mx_ThreadView");
+    await page.getByTestId("thread-summary").first().tap();
+    await expect(thread).toBeVisible();
+    await toggle.tap();
+    await list.getByText("General", { exact: true }).first().dispatchEvent("click");
+    await expect(page.locator(".mx_RoomHeader")).toContainText("General");
+    await expect(page).toHaveURL("/#/room/" + first);
+    await page.reload();
+    await expect(page.locator(".mx_RoomHeader")).toContainText("General");
+    await toggle.tap();
+    await list.getByText("Watercooler", { exact: true }).first().dispatchEvent("click");
+    await expect(page.locator(".mx_RoomHeader")).toContainText("Watercooler");
+    await expect(page.locator(".mx_RoomView_body")).toBeVisible();
+    await expect(thread).toBeHidden();
+});
