@@ -231,17 +231,52 @@ class LoggedInView extends React.Component<IProps, IState> {
 
     private readonly compactViewport = window.matchMedia("(max-width: 768px)");
 
+    // Reserve one same-URL history entry. Chrome can then deliver system Back
+    // before hash routing selects a different room. Never trap Back in the list.
+    private readonly armRoomBack = (): void => {
+        if (
+            !this.compactViewport.matches ||
+            this.state.roomListOpen ||
+            this.props.page_type !== "room_view" ||
+            !this.props.currentRoomId ||
+            !location.hash.startsWith("#/room/") ||
+            history.state?.mxRoomBack === "room"
+        ) return;
+        history.replaceState({ ...history.state, mxRoomBack: "list" }, "");
+        history.pushState({ ...history.state, mxRoomBack: "room" }, "");
+    };
+
+    private readonly onRoomBack = (event: PopStateEvent): void => {
+        if (!this.compactViewport.matches || event.state?.mxRoomBack !== "list" || this.state.roomListOpen) return;
+        if (!this.props.currentRoomId || this.props.page_type !== "room_view") return;
+        const back = this._roomView.current?.compactThreadBack;
+        if (Modal.hasDialogs()) {
+            this.armRoomBack();
+        } else if (back) {
+            back.click();
+            this.armRoomBack();
+        } else {
+            this.setState({ roomListOpen: true });
+        }
+    };
+
     private readonly dismissRoomList = (): void => {
         if (this.state.roomListOpen) this.setState({ roomListOpen: false });
     };
 
-    public componentDidUpdate(previous: IProps): void {
+    public componentDidUpdate(previous: IProps, previousState: IState): void {
+        if (previousState.roomListOpen && !this.state.roomListOpen) this.armRoomBack();
         if (previous.currentRoomId !== this.props.currentRoomId || previous.page_type !== this.props.page_type) {
             this.dismissRoomList();
+            this.armRoomBack();
         }
     }
 
     public componentDidMount(): void {
+        window.addEventListener("hashchange", this.armRoomBack);
+        window.addEventListener("popstate", this.onRoomBack);
+        this.compactViewport.addEventListener("change", this.armRoomBack);
+        this.armRoomBack();
         this.roomSelectionToken = dis.register(this.onRoomSelection);
         this.compactViewport.addEventListener("change", this.dismissRoomList);
         document.addEventListener("keydown", this.onNativeKeyDown, false);
@@ -322,6 +357,9 @@ class LoggedInView extends React.Component<IProps, IState> {
     };
 
     public componentWillUnmount(): void {
+        window.removeEventListener("hashchange", this.armRoomBack);
+        window.removeEventListener("popstate", this.onRoomBack);
+        this.compactViewport.removeEventListener("change", this.armRoomBack);
         if (this.roomSelectionToken) dis.unregister(this.roomSelectionToken);
         this.compactViewport.removeEventListener("change", this.dismissRoomList);
         document.removeEventListener("keydown", this.onNativeKeyDown, false);
