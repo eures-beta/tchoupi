@@ -68,6 +68,20 @@ Please see LICENSE files in the repository root for full details.
 }
 
 @media (max-width: 768px) {
+    /* The compact view handles the pull itself. Avoid a second browser reload. */
+    html:has(.mx_MatrixChat_mobileBar) {
+        overscroll-behavior-y: contain;
+    }
+
+    .mx_MatrixChat_mobileBar > .mx_MatrixChat_refresh[data-ready="true"] {
+        background: var(--cpd-color-text-action-accent);
+        color: var(--cpd-color-text-on-solid-primary);
+    }
+
+    .mx_MatrixChat_refresh[data-ready="true"]::before {
+        content: "↻ ";
+    }
+
     .mx_MatrixChat_wrapper:has(> .mx_MatrixChat_mobileBar) {
         flex-direction: column;
         position: relative;

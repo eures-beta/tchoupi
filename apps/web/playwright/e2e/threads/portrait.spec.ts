@@ -213,13 +213,55 @@ test("Escape returns from the compact thread and respects the room list and wide
 test.describe("touch scrolling", () => {
     test.use({ hasTouch: true });
 
-    test("only vertical overscroll reaches the browser on a tablet", async ({ app, page, user: _user }) => {
+    test("a deliberate pull at the top reloads only on release", async ({ app, page, browserName, user: _user }) => {
+        test.skip(browserName !== "chromium", "This test injects touch input using Chromium");
+        await page.setViewportSize({ width: 568, height: 1100 });
+        const roomId = await app.client.createRoom({ name: "Watercooler" });
+        await page.goto("/#/room/" + roomId);
+        const refresh = page.locator(".mx_MatrixChat_refresh");
+        await expect(refresh).toBeVisible();
+        const panel = page.locator(".mx_RoomView_body .mx_ScrollPanel").first();
+        await expect(panel).toBeVisible();
+        const session = await page.context().newCDPSession(page);
+        const touch = (type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel", y?: number): Promise<unknown> =>
+            session.send("Input.dispatchTouchEvent", { type, touchPoints: y === undefined ? [] : [{ x: 485, y }] });
+        await page.setViewportSize({ width: 568, height: 520 });
+        await expect.poll(() => panel.evaluate((node) => node.scrollTop)).toBeGreaterThan(1);
+        await touch("touchStart", 245);
+        await touch("touchMove", 385);
+        await expect(refresh).toHaveAttribute("data-ready", "false");
+        await touch("touchEnd");
+        await page.setViewportSize({ width: 568, height: 1100 });
+        await expect.poll(() => panel.evaluate((node) => node.scrollTop)).toBe(0);
+
+        await touch("touchStart", 360);
+        await touch("touchMove", 400);
+        await touch("touchEnd");
+        await expect(refresh).toHaveAttribute("data-ready", "false");
+
+        await touch("touchStart", 360);
+        await touch("touchMove", 500);
+        await expect(refresh).toHaveAttribute("data-ready", "true");
+        await touch("touchCancel");
+        await expect(refresh).toHaveAttribute("data-ready", "false");
+
+        await touch("touchStart", 360);
+        await touch("touchMove", 510);
+        await expect(refresh).toHaveAttribute("data-ready", "true");
+        const reloaded = page.waitForEvent("load");
+        await touch("touchEnd");
+        await reloaded;
+        await expect(page.locator(".mx_RoomHeader")).toContainText("Watercooler");
+        await session.detach();
+    });
+
+    test("tablet refresh button reloads the room without horizontal overscroll", async ({ app, page, user: _user }) => {
         await page.setViewportSize({ width: 568, height: 640 });
         const roomId = await app.client.createRoom({ name: "Watercooler" });
         await page.goto("/#/room/" + roomId);
         await expect(page.locator(".mx_MatrixChat_roomsToggle")).toBeVisible();
         const root = page.locator("html");
-        await expect(root).toHaveCSS("overscroll-behavior-y", "auto");
+        await expect(root).toHaveCSS("overscroll-behavior-y", "contain");
         await expect(root).toHaveCSS("overscroll-behavior-x", "none");
 
         const refresh = page.locator(".mx_MatrixChat_refresh");
